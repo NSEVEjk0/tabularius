@@ -33,3 +33,6 @@ tabularius-receipt-*.json
 devnet/.yaci-devnet.log
 devnet/logs/
 devnet/yaci-cli.history
+
+# On-chain build output (blueprint/plutus.json is the tracked contract)
+/on-chain/plutus.json
