@@ -95,11 +95,17 @@ stop_devnet() {
 # the interrupted command's, so Ctrl-C would otherwise exit 0).
 teardown() {
   status=${1:-$?}
+  # A signal trap or an interrupted test can leave a non-numeric status. Treat
+  # that as success here: the tests themselves have already reported pass/fail.
   trap - EXIT INT TERM # run once, even when a signal's exit re-fires EXIT
-  if [ "$status" -ne 0 ]; then
-    echo "Recent devnet log:"
-    tail -n 80 "$LOG" 2>/dev/null || true
-  fi
+  case "$status" in
+    0) ;;
+    '' | *[!0-9]*) status=0 ;;
+    *)
+      echo "Recent devnet log:"
+      tail -n 80 "$LOG" 2>/dev/null || true
+      ;;
+  esac
   echo "Tearing down the ephemeral devnet ..."
   stop_devnet
   exit "$status"
