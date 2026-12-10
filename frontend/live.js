@@ -46,7 +46,7 @@ async function loadLive() {
     const response = await fetch("/api/state", { cache: "no-store" });
     const state = await response.json();
     if (!state.configured) {
-      summary.textContent = state.reason ?? "Live mode is not configured.";
+      summary.textContent = state.reason ?? "Preprod mode is not configured.";
       $("#livePause").textContent = "Demo";
       $("#liveCount").textContent = "0";
       $("#liveReceipt").textContent = "—";
@@ -54,7 +54,7 @@ async function loadLive() {
       return;
     }
     const paused = state.settings?.paused;
-    $("#livePause").textContent = paused === undefined ? "Unknown" : paused ? "Paused" : "Live";
+    $("#livePause").textContent = paused === undefined ? "Unknown" : paused ? "Paused" : "Active";
     $("#livePauseNote").textContent = state.settings
       ? `Settings ${state.settings.txHash?.slice(0, 10) ?? ""}…`
       : "No Settings UTxO found";
@@ -71,7 +71,7 @@ async function loadLive() {
       : "No receipt UTxOs at the configured addresses";
     summary.textContent = count
       ? "Read-only view of the deployed treasury, its policy state, and its receipts."
-      : "Settings is live; no treasury UTxO at the configured address yet.";
+      : "Settings is reachable; no treasury UTxO at the configured address yet.";
     renderRows(state.treasuries);
     if (state.errors?.length) {
       error.hidden = false;

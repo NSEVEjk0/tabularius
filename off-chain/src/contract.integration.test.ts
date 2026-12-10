@@ -32,15 +32,15 @@ const adminUrl = (process.env.YACI_ADMIN_URL ?? "http://localhost:10000").trim()
 const canRun = indexerUrl !== "" && hasBundledBlueprint();
 
 // When set (by the end-to-end CI smoke test), a skip is a failure — but only
-// once a devnet is actually live (INDEXER_URL set). See the plain MeshJS
+// once a devnet is actually running (INDEXER_URL set). See the plain MeshJS
 // template's integration test for the reasoning.
 const requireDevnet = (process.env.CARDANO_INIT_REQUIRE_DEVNET ?? "").trim() !== "";
 
 if (requireDevnet && indexerUrl !== "" && !hasBundledBlueprint()) {
   describe("GiftCard + Settings on a Yaci devnet", () => {
-    it("must run under CARDANO_INIT_REQUIRE_DEVNET (devnet is live)", () => {
+    it("must run under CARDANO_INIT_REQUIRE_DEVNET (devnet is running)", () => {
       throw new Error(
-        "Devnet is live but no bundled blueprint — build the on-chain component first.",
+        "Devnet is running but no bundled blueprint — build the on-chain component first.",
       );
     });
   });

@@ -32,7 +32,7 @@ tabularius/
 ├── devnet/                     # Yaci DevKit — local throwaway chain
 ├── blueprint/                  # CIP-57 Plutus blueprint (plutus.json lands here after on-chain build)
 ├── spec/                       # Protocol specification (plain Markdown, not executed)
-├── frontend/                   # Product UI + live preprod read-only view
+├── frontend/                   # Product UI + preprod read-only view
 └── README.md
 ```
 
@@ -45,7 +45,7 @@ just build    # Build all components (on-chain / protocol first, so the blueprin
 just test     # Build the blueprint, then run each component's tests in role order
 just clean    # Remove build artifacts (and blueprint/plutus.json)
 ```
-`build`, `test`, and `clean` are the only **aggregated** targets — they terminate and compose. Long-running or interactive modes live per component and are **not** aggregated. Discover and run them directly:
+`build`, `test`, and `clean` are the only **aggregated** targets — they terminate and compose. Long-running or interactive modes are per component and are **not** aggregated. Discover and run them directly:
 
 ```bash
 just -f <dir>/Justfile --list     # see a component's targets
@@ -79,7 +79,7 @@ Every generated project ships the **same** worked example — a **gift card**: a
 This project's protocol is **Tabularius**: a policy-enforced treasury with
 audit receipts (`on-chain/validators/treasury.ak`, `off-chain/src/treasury.ts`,
 `spec/treasury.md`). The gift-card example below remains as the scaffold's
-reference fixture and as a live test of the Settings integration.
+reference fixture and as a test of the Settings integration.
 
 This project was generated with `--contracts-library` (**beta**): the `redeem` validator also reads a Settings UTxO from the [contracts-library](https://github.com/input-output-hk/contracts-library) as a reference input and refuses to release a gift card while its `pause_protocol` flag is `True`. On-chain it uses the `input-output-hk/contracts-library-aiken` package; off-chain it drives Settings through `@contracts-library/meshjs` (`just settings-init`, `just pause`, `just unpause` in `off-chain/`). The Settings validator is **not** in `blueprint/plutus.json`: it ships precompiled in `@contracts-library/meshjs`, so don't look for it in (or add it to) the on-chain component. Another off-chain tool could read this blueprint, but it would have to compile Settings from `contracts-library-aiken` and write the Settings and gift-card transactions itself. The library is pre-release and not audited; keep the Aiken and npm package versions pinned and bump them together, and expect breaking changes between v0.x releases.
 

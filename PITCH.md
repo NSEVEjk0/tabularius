@@ -13,8 +13,8 @@ Funded teams, DAOs and operators run payouts every month. The controls around
 those payouts are still manual:
 
 - approvals happen on raw transaction hashes in chat;
-- budget and payee caps live in spreadsheets;
-- reserve rules and allowlists live in someone's head;
+- budget and payee caps sit in spreadsheets;
+- reserve rules and allowlists sit in someone's head;
 - the audit trail is reconstructed after the money moves.
 
 A raw multisig proves that N keys signed. It does not prove what they were
@@ -104,7 +104,7 @@ have an audit obligation.
 ## Moat
 
 - The policy/receipt ABI and the off-chain builders become the integration
-  surface; switching costs rise once a treasury's history lives in receipts.
+  surface; switching costs rise once a treasury's history is recorded in receipts.
 - The audit package is the retention hook: every cycle produces another piece of
   evidence in the same format.
 - ContractsLibrary composition keeps the custody layer standard, so the product
@@ -113,7 +113,7 @@ have an audit obligation.
 ## Roadmap
 
 - **Now:** policy treasury, three templates, Settings pause, receipt export,
-  devnet-tested round-trip, live preprod read-only dashboard.
+  devnet-tested round-trip, preprod read-only dashboard.
 - **Next:** auditor verification workspace, receipt indexer, scheduled/recurring
   templates, multi-asset (USDM/USDCx) payouts.
 - **Later:** Smart Wallet custody composition, policy-as-a-primitive for other

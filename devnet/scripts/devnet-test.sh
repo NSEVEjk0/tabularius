@@ -149,7 +149,7 @@ const probe = async () => {
             Number.isInteger(block.height) && block.height >= 0) {
           firstHeight ??= tip.blockNumber;
           // HTTP 200 (including a genesis/bootstrapped tip) is not readiness:
-          // wait for the live node to forge and the indexer to catch up.
+          // wait for the running node to forge and the indexer to catch up.
           chainReady = tip.blockNumber > firstHeight && block.height >= firstHeight;
         }
       }

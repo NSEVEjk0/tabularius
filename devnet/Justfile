@@ -1,7 +1,7 @@
 # Devnet component (Yaci DevKit) — local devnet + integration smoke test
 # Part of tabularius
 #
-# This component lives at devnet/, so the project root is one level up (../).
+# This component is at devnet/, so the project root is one level up (../).
 #
 # Yaci DevKit is a dev/test kit, not deployable infrastructure: it runs a
 # private Cardano devnet (a local node + the Yaci Store indexer, which serves a
@@ -21,8 +21,8 @@ build:
     @echo "Run 'just test' for an integration test or 'just dev' for a persistent devnet."
 
 # Spin up an ephemeral devnet, run the integration test, tear it down (always).
-# The lifecycle lives in a script so teardown is guaranteed even on failure;
-# the assertions live in integration.test.mjs (standalone, Node built-in fetch,
+# The lifecycle is in a script so teardown is guaranteed even on failure;
+# the assertions are in integration.test.mjs (standalone, Node built-in fetch,
 # reads ../blueprint/plutus.json if present).
 test:
     @sh scripts/devnet-test.sh

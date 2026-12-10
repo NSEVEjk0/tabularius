@@ -13,8 +13,8 @@ Treasury teams still run payouts on trust and spreadsheets:
 
 - signers approve raw transaction hashes in chat, without seeing the budget or
   the purpose they are funding;
-- caps and allowlists live in a document that the chain does not enforce;
-- reserve rules live in someone's head;
+- caps and allowlists sit in a document that the chain does not enforce;
+- reserve rules sit in someone's head;
 - the audit trail is rebuilt after the money moves.
 
 A normal multisig proves that enough keys signed. It does not prove what they
@@ -22,7 +22,7 @@ were allowed to sign.
 
 ## The solution
 
-The policy lives in the treasury UTxO. One release transaction:
+The policy is enforced by the treasury UTxO. One release transaction:
 
 - pays every payee their net amount;
 - moves the withheld reserve;
@@ -37,7 +37,7 @@ missing receipt — the whole transaction fails.
 The same validator covers **grant payroll**, **vendor payouts** and **DAO
 payroll**.
 
-## Why people will pay for it
+## How it makes money
 
 The work repeats every month, so the software can be sold monthly. The buyer is
 already paying for this workflow somewhere: a bookkeeper, a spreadsheet
@@ -54,7 +54,7 @@ The free treasury is the onboarding path. The recurring fee matches the
 recurring payout and audit cycle: every run produces another receipt in the same
 format, which makes the product harder to leave over time.
 
-## What makes it different
+## The details
 
 - **Policy enforced by the asset.** Budget, allowlist, caps, reserve and
   signatures are checked by the script, not a spreadsheet.
@@ -67,12 +67,18 @@ format, which makes the product harder to leave over time.
 - **One validator, three templates.** Grants, vendors and DAO payroll do not need
   separate contracts.
 
+## Built with
+
+`cardano-init`, `ContractsLibrary`, Aiken, MeshJS and Yaci DevKit — all
+open-source. The treasury validator, off-chain builders and frontend are this
+project's own code.
+
 ## Run it
 
 ```bash
 just build          # Aiken blueprint + MeshJS library
 just test           # unit tests + Yaci devnet round-trip
-just frontend       # product UI + live preprod read view (port 4175)
+just frontend       # product UI + preprod read-only view (port 4175)
 ```
 
 Local devnet flow:

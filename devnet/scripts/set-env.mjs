@@ -12,7 +12,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// This script lives at test/scripts/; the project root is two levels up.
+// This script is at test/scripts/; the project root is two levels up.
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const envPath = resolve(projectRoot, ".env");
 

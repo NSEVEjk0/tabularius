@@ -1,6 +1,6 @@
 # Tabularius — policy-enforced treasury
 
-Tabularius is a treasury account whose spending rules live in a Cardano script,
+Tabularius is a treasury account whose spending rules are enforced by a Cardano script,
 not in a spreadsheet. Each release is one transaction that pays every payee,
 withholds a reserve, and writes an inline **audit receipt** describing exactly
 what moved and who approved it.
@@ -124,7 +124,7 @@ milliseconds, the unit Plutus sees), and conserve lovelace:
 
 The validator rejects a release unless all of these hold:
 
-- **Protocol live.** `pause_protocol` in the Settings UTxO is `False`.
+- **Protocol not paused.** `pause_protocol` in the Settings UTxO is `False`.
 - **Authorization.** The contracts-library `members_signed` predicate accepts
   at least `threshold` distinct council keys in `tx.extra_signatories`.
 - **Window.** The whole validity range is inside the release period.

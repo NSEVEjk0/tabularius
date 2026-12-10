@@ -85,7 +85,7 @@ validator redeem(
       mint
         |> assets.tokens(policy_id)
         |> dict.to_pairs()
-    // Check the protocol is live and we're burning only one token of name
+    // Check the protocol is not paused and we're burning only one token of name
     // `token_name`.
     !settings.pause_protocol && amount == -1 && asset_name == token_name
   }

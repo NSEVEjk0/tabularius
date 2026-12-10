@@ -205,7 +205,7 @@ server.listen(PORT, "127.0.0.1", () => {
   console.log(`Tabularius frontend: http://127.0.0.1:${PORT}`);
   console.log(
     BLOCKFROST_KEY && (TREASURY_ADDRESS || SETTINGS_ADDRESS)
-      ? "Live preprod mode."
-      : "Demo mode (set BLOCKFROST_KEY and addresses in frontend/.env for live data).",
+      ? "Preprod mode."
+      : "Demo mode (set BLOCKFROST_KEY and addresses in frontend/.env for chain data).",
   );
 });

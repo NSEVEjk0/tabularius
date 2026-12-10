@@ -15,7 +15,7 @@ import {
 } from "./treasury.js";
 
 // Full create→disburse round-trip against a real local devnet. It runs only
-// when a devnet is live (INDEXER_URL) and the on-chain blueprint was bundled;
+// when a devnet is running (INDEXER_URL) and the on-chain blueprint was bundled;
 // otherwise it skips so the ordinary `just test` stays green.
 
 for (const path of ["../.env", ".env.local", ".env"]) {

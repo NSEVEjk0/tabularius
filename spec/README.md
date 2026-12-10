@@ -24,4 +24,4 @@ against: if the code and the spec disagree, one of them is wrong.
 - [`treasury.md`](treasury.md): **Tabularius**, the policy-enforced treasury
   with audit receipts, bound to a contracts-library Settings pause flag.
 - [`giftcard.md`](giftcard.md): the cardano-init worked example, kept as a
-  reference fixture and a live test of the Settings integration.
+  reference fixture and a test of the Settings integration.

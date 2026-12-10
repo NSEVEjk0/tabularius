@@ -19,7 +19,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// This file lives at test/; the project root is one level up.
+// This file is at test/; the project root is one level up.
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const envPath = resolve(projectRoot, ".env");
 const blueprintPath = resolve(projectRoot, "blueprint", "plutus.json");
@@ -61,7 +61,7 @@ const requireDevnet = (process.env.CARDANO_INIT_REQUIRE_DEVNET ?? "").trim() !==
 
 if (!indexerUrl) {
   if (requireDevnet) {
-    fail("No INDEXER_URL, but CARDANO_INIT_REQUIRE_DEVNET is set — a live devnet was required.");
+    fail("No INDEXER_URL, but CARDANO_INIT_REQUIRE_DEVNET is set — a running devnet was required.");
   }
   skip("No INDEXER_URL in ../.env — no local devnet configured.");
   console.log("  Start one with:  just dev   (writes INDEXER_URL into ../.env)");

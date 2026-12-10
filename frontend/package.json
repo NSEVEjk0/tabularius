@@ -2,7 +2,7 @@
   "name": "tabularius-frontend",
   "version": "1.0.0",
   "private": true,
-  "description": "Tabularius product UI and live preprod read-only view",
+  "description": "Tabularius product UI and preprod read-only view",
   "type": "module",
   "scripts": {
     "start": "node server.mjs"
