@@ -37,11 +37,11 @@ missing receipt — the whole transaction fails.
 The same validator covers **grant payroll**, **vendor payouts** and **DAO
 payroll**.
 
-## How it makes money
+## Business model
 
-The work repeats every month, so the software can be sold monthly. The buyer is
-already paying for this workflow somewhere: a bookkeeper, a spreadsheet
-consultant, or hours of council time.
+Treasury operations are recurring work, so Tabularius is sold as a recurring
+subscription rather than a one-off deployment. Buyers already spend on this
+workflow today: bookkeeping, spreadsheet administration, or council time.
 
 | Plan | Price | Who it is for |
 | --- | --- | --- |
@@ -50,9 +50,9 @@ consultant, or hours of council time.
 | Scale | $499 / month + 20 bps | multiple programmes and treasuries |
 | Auditor | $49 / seat / month | read-only evidence review |
 
-The free treasury is the onboarding path. The recurring fee matches the
-recurring payout and audit cycle: every run produces another receipt in the same
-format, which makes the product harder to leave over time.
+The free tier is the entry point. The recurring fee follows the payout and audit
+cycle: every run adds a receipt in the same format, which raises switching costs
+over time.
 
 ## The details
 
