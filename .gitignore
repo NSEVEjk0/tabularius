@@ -23,3 +23,13 @@ off-chain/.env
 # OS
 .DS_Store
 Thumbs.db
+
+# Local deployment / receipts
+frontend/.env
+off-chain/settings.json
+tabularius-receipt-*.json
+
+# Devnet runtime artifacts
+devnet/.yaci-devnet.log
+devnet/logs/
+devnet/yaci-cli.history

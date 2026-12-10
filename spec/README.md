@@ -21,5 +21,7 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
-- [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
-  generated project. Replace it with your own protocol's spec.
+- [`treasury.md`](treasury.md): **Tabularius**, the policy-enforced treasury
+  with audit receipts, bound to a contracts-library Settings pause flag.
+- [`giftcard.md`](giftcard.md): the cardano-init worked example, kept as a
+  reference fixture and a live test of the Settings integration.

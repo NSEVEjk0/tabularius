@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tabularius — Treasury, on the record</title>
+  <meta name="description" content="A policy-enforced treasury on Cardano. One transaction pays a whole batch, withholds the reserve, and writes an audit receipt anyone can verify." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="Tabularius home">
+      <span class="brand-mark" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </span>
+      <span class="brand-name">Tabularius</span>
+      <span class="preview-badge">Preview</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="#product">Product</a>
+      <a href="#how">How it works</a>
+      <a href="#audit">Audit</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#live">Live</a>
+    </nav>
+    <a class="button button-small button-ink" href="#app">Open app</a>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="dot"></span> Policy-enforced treasury · Cardano</p>
+        <h1>Treasury that<br /><em>proves itself.</em></h1>
+        <p class="lede">
+          One transaction pays the whole batch, withholds the reserve, and writes an audit receipt
+          your finance team can verify without opening a spreadsheet.
+        </p>
+        <div class="hero-actions">
+          <a class="button button-lime" href="#app">Run a sample batch</a>
+          <a class="button button-ghost" href="#receipt">View an audit receipt</a>
+        </div>
+        <dl class="hero-stats">
+          <div><dt>3</dt><dd>templates</dd></div>
+          <div><dt>1</dt><dd>transaction</dd></div>
+          <div><dt>100%</dt><dd>auditable</dd></div>
+        </dl>
+      </div>
+
+      <div class="hero-card-wrap" aria-hidden="true">
+        <div class="receipt-card hero-receipt">
+          <div class="receipt-top">
+            <span class="receipt-kicker">Audit receipt</span>
+            <span class="verified"><span class="verified-dot"></span> Verified</span>
+          </div>
+          <div class="receipt-grant">
+            <span class="mono">GR-2026-012</span>
+            <span class="receipt-milestone">Purpose M2</span>
+          </div>
+          <div class="receipt-amount">39,150 <span>ADA</span></div>
+          <p class="receipt-label">Net paid to 8 payees</p>
+          <div class="receipt-grid">
+            <div><span>Gross</span><strong>43,500 ADA</strong></div>
+            <div><span>Reserve</span><strong>4,350 ADA</strong></div>
+            <div><span>Signers</span><strong>2 of 3</strong></div>
+            <div><span>Template</span><strong>Grant payroll</strong></div>
+          </div>
+          <div class="receipt-hash">
+            <span>Manifest</span>
+            <code>9f2c…7a41</code>
+          </div>
+          <div class="receipt-foot">
+            <span class="mono">tx 4b7e…c902</span>
+            <span>Confirmed</span>
+          </div>
+        </div>
+        <div class="orbit orbit-one"></div>
+        <div class="orbit orbit-two"></div>
+      </div>
+    </section>
+
+    <section class="problem" id="product">
+      <div class="section-head">
+        <p class="eyebrow">The problem</p>
+        <h2>Treasury runs on trust,<br />not evidence.</h2>
+        <p class="section-lede">
+          Teams approve in chat, track caps in spreadsheets, and rebuild the audit trail after the money moves.
+          The asset itself should enforce the policy — and leave a receipt.
+        </p>
+      </div>
+      <div class="problem-grid">
+        <article class="problem-card">
+          <span class="card-number">01</span>
+          <h3>Approvals live in chat.</h3>
+          <p>Signers approve raw transactions. Nobody sees the budget, the payee cap, or the purpose they are funding.</p>
+        </article>
+        <article class="problem-card">
+          <span class="card-number">02</span>
+          <h3>Caps live in spreadsheets.</h3>
+          <p>A treasury can be overspent. An allowlist is one bad paste away. The asset itself enforces nothing.</p>
+        </article>
+        <article class="problem-card">
+          <span class="card-number">03</span>
+          <h3>Audit lives in a scramble.</h3>
+          <p>Finance teams and auditors reconstruct the story after the fact from transaction hashes and memory.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="how" id="how">
+      <div class="section-head">
+        <p class="eyebrow">How it works</p>
+        <h2>Three steps. One transaction.</h2>
+      </div>
+      <ol class="steps">
+        <li>
+          <span class="step-index">1</span>
+          <div>
+            <h3>Set the policy.</h3>
+            <p>Budget, period, per-payee cap, allowlist, reserve, and council threshold are written into the treasury UTxO. Pick a template for grants, vendors or DAO payroll.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-index">2</span>
+          <div>
+            <h3>Run a batch.</h3>
+            <p>Upload a CSV. Tabularius validates every row against the policy, previews net pay and reserve, and collects the council signatures.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-index">3</span>
+          <div>
+            <h3>Share the receipt.</h3>
+            <p>The batch anchors a manifest hash, program, purpose, signers, and totals in an inline datum. Auditors verify it read-only.</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section class="app-section" id="app">
+      <div class="app-frame">
+        <div class="app-topbar">
+          <div class="app-title">
+            <span class="app-dot"></span>
+            <strong>Disbursement run</strong>
+            <span class="app-grant mono">GR-2026-012</span>
+          </div>
+          <div class="app-status"><span class="status-dot"></span> Policy active</div>
+        </div>
+
+        <div class="template-switch" role="tablist" aria-label="Treasury template">
+          <button class="template is-active" role="tab" aria-selected="true" data-template="grant-payroll">Grant payroll</button>
+          <button class="template" role="tab" aria-selected="false" data-template="vendor-payouts">Vendor payouts</button>
+          <button class="template" role="tab" aria-selected="false" data-template="dao-payroll">DAO payroll</button>
+        </div>
+        <p class="template-note" id="templateNote">Milestone-gated contributor payroll for a funded grant.</p>
+
+        <div class="app-summary">
+          <div class="summary-card">
+            <span>Budget</span>
+            <strong>120,000 <small>ADA</small></strong>
+          </div>
+          <div class="summary-card">
+            <span>Spent</span>
+            <strong>42,500 <small>ADA</small></strong>
+          </div>
+          <div class="summary-card">
+            <span>Remaining</span>
+            <strong>77,500 <small>ADA</small></strong>
+          </div>
+          <div class="summary-card summary-accent">
+            <span>Reserve held</span>
+            <strong>8,500 <small>ADA</small></strong>
+          </div>
+        </div>
+
+        <div class="app-tabs" role="tablist" aria-label="Disbursement workflow">
+          <button class="tab is-active" role="tab" aria-selected="true" data-tab="mandate">Policy</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="payroll">Batch</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="signatures">Signatures <span class="tab-count" id="sigTabCount">1/2</span></button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="receipt">Receipt</button>
+        </div>
+
+        <div class="app-panel is-active" id="panel-mandate" role="tabpanel">
+          <div class="mandate-grid">
+            <div class="field"><span id="labelProgram">Grant</span><strong class="mono" id="mandateProgram">GR-2026-012</strong></div>
+            <div class="field"><span id="labelPurpose">Milestone</span><strong id="mandatePurpose">M2 · Protocol launch</strong></div>
+            <div class="field"><span>Template</span><strong id="mandateTemplate">Grant payroll</strong></div>
+            <div class="field"><span>Period</span><strong id="mandatePeriod">Dec 15 – Jan 14</strong></div>
+            <div class="field"><span>Budget</span><strong class="mono">120,000 ADA</strong></div>
+            <div class="field"><span>Per-payee cap</span><strong class="mono">12,000 ADA</strong></div>
+            <div class="field"><span>Reserve</span><strong class="mono">10%</strong></div>
+            <div class="field"><span>Signers</span><strong>2 of 3 council</strong></div>
+            <div class="field"><span>Allowlist</span><strong id="mandateAllowlist">8 payees</strong></div>
+          </div>
+          <div class="mandate-foot">
+            <div class="mini-label">Policy hash</div>
+            <code class="hash">c81d…4f0a</code>
+            <span class="pill">On-chain</span>
+          </div>
+        </div>
+
+        <div class="app-panel" id="panel-payroll" role="tabpanel">
+          <div class="payroll-toolbar">
+            <div>
+              <h3 id="batchTitle">December cycle</h3>
+              <p class="muted-small" id="batchSummary">8 payees · gross 43,500 ADA · reserve 4,350 ADA</p>
+            </div>
+            <div class="toolbar-actions">
+              <button class="button button-small button-ghost-dark" id="loadSample">Load sample</button>
+              <label class="button button-small button-ghost-dark file-button">
+                Upload CSV
+                <input type="file" id="csvFile" accept=".csv,text/csv" />
+              </label>
+              <button class="button button-small button-lime" id="validatePayroll">Validate</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="pay-table">
+              <thead>
+                <tr><th>Payee</th><th>Reference</th><th>Wallet</th><th class="num">Amount</th><th>Status</th></tr>
+              </thead>
+              <tbody id="payrollRows"></tbody>
+            </table>
+          </div>
+
+          <div class="payroll-totals">
+            <div><span>Gross</span><strong class="mono">43,500 ADA</strong></div>
+            <div><span>Reserve · 10%</span><strong class="mono">4,350 ADA</strong></div>
+            <div><span>Net to payees</span><strong class="mono">39,150 ADA</strong></div>
+            <div><span>Remaining after run</span><strong class="mono">34,000 ADA</strong></div>
+          </div>
+
+          <div class="validation" id="validation">
+            <div class="validation-head"><span class="validation-dot"></span> All 8 rows pass the policy</div>
+            <ul>
+              <li>Within per-payee cap <strong>12,000 ADA</strong></li>
+              <li>Payees on allowlist</li>
+              <li>Gross + reserve within remaining budget</li>
+              <li>Inside the release period</li>
+            </ul>
+          </div>
+
+          <div class="panel-actions">
+            <button class="button button-lime" id="toSignatures">Collect signatures</button>
+            <span class="muted-small">2-of-3 council approval required</span>
+          </div>
+        </div>
+
+        <div class="app-panel" id="panel-signatures" role="tabpanel">
+          <div class="signature-summary">
+            <div>
+              <p class="mini-label">Approval summary</p>
+              <h3 id="approvalSummary">8 payouts · 43,500 ADA</h3>
+              <p class="muted-small" id="approvalDetail">Net 39,150 ADA · reserve 4,350 ADA · GR-2026-012 M2</p>
+            </div>
+            <div class="manifest">
+              <span class="mini-label">Manifest hash</span>
+              <code class="hash">9f2c…7a41</code>
+            </div>
+          </div>
+
+          <div class="signers">
+            <article class="signer is-signed" data-signer="amina">
+              <div class="signer-avatar">AB</div>
+              <div class="signer-info"><strong>Amina Bello</strong><span>Council · Finance</span></div>
+              <button class="signer-button">Signed</button>
+            </article>
+            <article class="signer" data-signer="tunde">
+              <div class="signer-avatar">TO</div>
+              <div class="signer-info"><strong>Tunde Okafor</strong><span>Council · Delivery</span></div>
+              <button class="signer-button">Sign</button>
+            </article>
+            <article class="signer" data-signer="priya">
+              <div class="signer-avatar">PR</div>
+              <div class="signer-info"><strong>Priya Raman</strong><span>Council · Oversight</span></div>
+              <button class="signer-button">Sign</button>
+            </article>
+          </div>
+
+          <div class="signature-progress">
+            <div class="progress-track"><span id="progressFill" style="width:34%"></span></div>
+            <span id="progressLabel">1 of 2 signatures collected</span>
+          </div>
+
+          <div class="panel-actions">
+            <button class="button button-lime" id="executePayroll" disabled>Execute batch</button>
+            <span class="muted-small" id="executeHint">One more signature required</span>
+          </div>
+        </div>
+
+        <div class="app-panel" id="panel-receipt" role="tabpanel">
+          <div class="receipt-app" id="receipt">
+            <div class="receipt-app-head">
+              <div>
+                <p class="mini-label">Tabularius audit receipt</p>
+                <h3 id="receiptGrant">GR-2026-012 · M2</h3>
+              </div>
+              <span class="verified"><span class="verified-dot"></span> <span id="receiptStatus">Verified</span></span>
+            </div>
+            <div class="receipt-app-amount"><span id="receiptNet">39,150</span> <small>ADA net paid</small></div>
+            <div class="receipt-app-grid">
+              <div><span>Gross batch</span><strong id="receiptGross">43,500 ADA</strong></div>
+              <div><span>Reserve withheld</span><strong id="receiptReserve">4,350 ADA</strong></div>
+              <div><span>Payees</span><strong id="receiptCount">8</strong></div>
+              <div><span>Signers</span><strong id="receiptSigners">2 of 3</strong></div>
+              <div><span>Template</span><strong id="receiptTemplate">Grant payroll</strong></div>
+              <div><span>Transaction</span><strong class="mono" id="receiptTx">4b7e…c902</strong></div>
+            </div>
+            <div class="receipt-app-hash">
+              <span>Manifest hash</span>
+              <code class="hash" id="receiptHash">9f2c…7a41</code>
+            </div>
+            <div class="receipt-actions">
+              <button class="button button-small button-ink" id="downloadReceipt">Download JSON</button>
+              <button class="button button-small button-ghost-dark" id="copyLink">Copy verification link</button>
+              <button class="button button-small button-ghost-dark" id="printReceipt">Print</button>
+            </div>
+          </div>
+
+          <div class="auditor-view">
+            <div class="auditor-head">
+              <div>
+                <p class="mini-label">Read-only auditor view</p>
+                <h3>Verification</h3>
+              </div>
+              <span class="pill">No wallet required</span>
+            </div>
+            <ul class="checks">
+              <li><span class="check"></span> Manifest hash matches the on-chain receipt datum</li>
+              <li><span class="check"></span> Council threshold signatures present</li>
+              <li><span class="check"></span> Gross + reserve within the policy budget</li>
+              <li><span class="check"></span> Every payee is on the allowlist</li>
+              <li><span class="check"></span> Reserve matches the policy basis points</li>
+              <li><span class="check"></span> Transaction confirmed inside the release period</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="audit-section" id="audit">
+      <div class="audit-copy">
+        <p class="eyebrow">Built for the audit trail</p>
+        <h2>The receipt is the product.</h2>
+        <p class="section-lede">
+          Finance teams and independent reviewers need evidence, not a reconstructed story. Tabularius turns every
+          batch into a receipt that maps spend to the program, the purpose, and the signers who approved it.
+        </p>
+        <ul class="audit-points">
+          <li><strong>Auditor-ready.</strong> Export the receipt, manifest, and CSV in one package.</li>
+          <li><strong>Read-only verification.</strong> A verifier recomputes the manifest hash and checks the receipt.</li>
+          <li><strong>Program-native.</strong> Every payout carries a program and purpose ID.</li>
+        </ul>
+      </div>
+      <div class="audit-card">
+        <div class="audit-card-head">
+          <span class="mini-label">Package contents</span>
+          <span class="pill">Ready</span>
+        </div>
+        <div class="package-row"><span class="file-icon">JSON</span><div><strong>Audit receipt</strong><span>Datum + transaction proof</span></div><span class="package-check">✓</span></div>
+        <div class="package-row"><span class="file-icon">CSV</span><div><strong>Batch manifest</strong><span>Payee, amount, reference</span></div><span class="package-check">✓</span></div>
+        <div class="package-row"><span class="file-icon">PDF</span><div><strong>Policy summary</strong><span>Program, purpose, totals</span></div><span class="package-check">✓</span></div>
+        <div class="package-foot">
+          <span class="mono">GR-2026-012 · M2</span>
+          <span>Generated from one transaction</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="difference">
+      <div class="section-head">
+        <p class="eyebrow">Why not a raw multisig?</p>
+        <h2>Signing is not the same<br />as a policy.</h2>
+      </div>
+      <div class="compare">
+        <div class="compare-head">
+          <span></span><span>Raw multisig</span><span>Tabularius</span>
+        </div>
+        <div class="compare-row"><span>Approval</span><span>N signatures on raw hex</span><span>Human-readable policy + manifest</span></div>
+        <div class="compare-row"><span>Budget cap</span><span>Spreadsheet</span><span>Enforced in the treasury UTxO</span></div>
+        <div class="compare-row"><span>Payee cap</span><span>Manual review</span><span>Enforced per output</span></div>
+        <div class="compare-row"><span>Payout</span><span>One transaction per payee</span><span>One batch, net + reserve</span></div>
+        <div class="compare-row"><span>Audit</span><span>Reconstructed afterward</span><span>Receipt created with the payout</span></div>
+        <div class="compare-row"><span>Signers</span><span>Replace your wallet</span><span>Use your existing signers</span></div>
+      </div>
+    </section>
+
+
+
+    <section class="live" id="live">
+      <div class="section-head">
+        <p class="eyebrow"><span class="dot"></span> Live · Cardano preprod</p>
+        <h2>Treasury, read<br />straight from chain.</h2>
+        <p class="section-lede" id="liveSummary">Checking the deployed Settings instance and treasury…</p>
+      </div>
+      <div class="live-grid">
+        <article class="live-card">
+          <span class="mini-label">Protocol</span>
+          <strong id="livePause">—</strong>
+          <p id="livePauseNote">ContractsLibrary Settings gate</p>
+        </article>
+        <article class="live-card">
+          <span class="mini-label">Treasury UTxOs</span>
+          <strong id="liveCount">—</strong>
+          <p id="liveBalance">On-chain balance</p>
+        </article>
+        <article class="live-card">
+          <span class="mini-label">Latest receipt</span>
+          <strong id="liveReceipt">—</strong>
+          <p id="liveReceiptNote">Audit receipt</p>
+        </article>
+      </div>
+      <div class="table-wrap live-table">
+        <table class="pay-table">
+          <thead>
+            <tr><th>Program</th><th>Purpose</th><th>Template</th><th class="num">Budget</th><th class="num">Spent</th><th class="num">Balance</th></tr>
+          </thead>
+          <tbody id="liveRows">
+            <tr><td colspan="6">Reading preprod…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="live-error" id="liveError" hidden></p>
+    </section>
+
+    <section class="pricing" id="pricing">
+      <div class="section-head">
+        <p class="eyebrow">Pricing</p>
+        <h2>Priced for the cycle,<br />not the demo.</h2>
+        <p class="section-lede">
+          Treasury work repeats every month. Pick the plan that matches the number of treasuries you run.
+          Start free with one, then pay as the operation grows.
+        </p>
+      </div>
+      <div class="price-grid">
+        <article class="price-card">
+          <p class="mini-label">Starter</p>
+          <div class="price">Free</div>
+          <p class="price-note">One treasury, one policy.</p>
+          <ul class="price-list">
+            <li>Up to 10 payees</li>
+            <li>One council threshold</li>
+            <li>CSV batch builder</li>
+            <li>Receipt export</li>
+          </ul>
+          <a class="button button-small button-ghost-dark" href="#app">Start free</a>
+        </article>
+        <article class="price-card is-featured">
+          <div class="price-head">
+            <p class="mini-label">Team</p>
+            <span class="pill">Most teams</span>
+          </div>
+          <div class="price">$199 <small>/ treasury / mo</small></div>
+          <p class="price-note">The monthly operating seat.</p>
+          <ul class="price-list">
+            <li>Unlimited payees and batches</li>
+            <li>Signer collection and approvals</li>
+            <li>Reserve and receipt policies</li>
+            <li>Audit archive and read-only verifier</li>
+          </ul>
+          <a class="button button-small button-lime" href="#app">Run a sample</a>
+        </article>
+        <article class="price-card">
+          <p class="mini-label">Scale</p>
+          <div class="price">$499 <small>/ mo + 20 bps</small></div>
+          <p class="price-note">Multiple programmes, one operator.</p>
+          <ul class="price-list">
+            <li>Multiple treasuries and templates</li>
+            <li>Finance and auditor roles</li>
+            <li>API and receipt webhooks</li>
+            <li>Priority support</li>
+          </ul>
+          <a class="button button-small button-ghost-dark" href="#app">Talk to us</a>
+        </article>
+      </div>
+      <p class="pricing-foot">Auditor seats are $49 / seat / month for read-only evidence review.</p>
+    </section>
+
+    <section class="cta">
+      <div>
+        <p class="eyebrow">Start with one cycle</p>
+        <h2>Run a treasury that<br />can prove itself.</h2>
+      </div>
+      <div class="cta-actions">
+        <a class="button button-lime" href="#app">Run a sample batch</a>
+        <a class="button button-ghost" href="#audit">See the audit package</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-brand">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span>Tabularius</span>
+    </div>
+    <p>Policy-enforced treasury and audit receipts on Cardano.</p>
+    <span class="footer-note">Preview build · Local prototype</span>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+  <script src="live.js"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 {
   "name": "tabularius-off-chain",
   "version": "0.0.0",
-  "description": "Off-chain GiftCard + contracts-library Settings bindings for tabularius — importable as a library",
+  "description": "Tabularius treasury + contracts-library Settings bindings — importable as a library",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",

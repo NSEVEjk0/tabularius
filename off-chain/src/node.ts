@@ -11,6 +11,7 @@ import {
 
 import { GiftCardContract } from "./contract.js";
 import { chainTime, ProtocolSettings, type SettingsDeployment } from "./settings.js";
+import { TreasuryContract } from "./treasury.js";
 
 // Node-only helpers: reading configuration from the environment, persisting the
 // Settings deployment, and wiring up a provider + wallet. Importing this in a
@@ -204,6 +205,28 @@ export async function createWalletFromEnv(env: GiftCardEnv): Promise<{
  * a GiftCardContract gated by it. Backend convenience; a frontend constructs
  * ProtocolSettings / GiftCardContract directly with its own wallet.
  */
+export async function createTreasuryContractFromEnv(options: {
+  env: GiftCardEnv;
+  deployment: SettingsDeployment;
+}): Promise<{
+  contract: TreasuryContract;
+  settings: ProtocolSettings;
+  wallet: MeshWallet;
+  provider: ChainProvider;
+}> {
+  const { env, deployment } = options;
+  const { wallet, provider } = await createWalletFromEnv(env);
+  const network = await resolveNetwork(env, provider);
+  const settings = new ProtocolSettings({ provider, wallet, network, deployment });
+  const contract = new TreasuryContract({
+    provider,
+    network,
+    wallet,
+    settings: settings.ref,
+  });
+  return { contract, settings, wallet, provider };
+}
+
 export async function createGiftCardContractFromEnv(options: {
   env: GiftCardEnv;
   deployment: SettingsDeployment;

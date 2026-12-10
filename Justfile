@@ -28,6 +28,12 @@ test-off-chain:
     @echo '{{BOLD + CYAN}}▶ off-chain · testing · MeshJS{{NORMAL}}'
     @just -f off-chain/Justfile test
 
+# --- Frontend ---
+# Serve the product UI and the live preprod read-only view on PORT (default 4174).
+# Set BLOCKFROST_KEY / TREASURY_ADDRESS / SETTINGS_ADDRESS in frontend/.env.
+frontend: build
+    node frontend/server.mjs
+
 # --- Devnet (Yaci DevKit) ---
 test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'

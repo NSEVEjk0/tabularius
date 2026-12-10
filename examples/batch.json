@@ -1,0 +1,14 @@
+{
+  "treasuryTxHash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "reserveAddress": "addr_test1...",
+  "receiptAddress": "addr_test1...",
+  "manifestHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "batchReference": "2026-12",
+  "signers": ["addr_test1..."],
+  "signerCount": 2,
+  "fee": "2000000",
+  "minChange": "2500000",
+  "entries": [
+    { "address": "addr_test1...", "amount": "10000000", "reference": "INV-1" }
+  ]
+}

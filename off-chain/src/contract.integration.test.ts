@@ -90,7 +90,7 @@ async function poll<T>(
 
     // Fund from the faucet: a small UTxO usable as collateral + large ones to
     // spend. NOTE: Yaci's topup amount is in ADA, not lovelace.
-    await provider.addressTopup(address, "10"); // collateral
+    await provider.addressTopup(address, "1000"); // collateral
     await provider.addressTopup(address, "10000");
     await provider.addressTopup(address, "10000");
     await poll(

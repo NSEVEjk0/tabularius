@@ -1,0 +1,17 @@
+{
+  "programId": "GR-2026-012",
+  "purposeId": "M2",
+  "template": "grant-payroll",
+  "council": ["addr_test1..."],
+  "threshold": 2,
+  "budget": "120000000",
+  "periodStart": 1796900000000,
+  "periodEnd": 1799500000000,
+  "perPayeeCap": "12000000",
+  "payees": ["addr_test1...", "addr_test1..."],
+  "reserveBps": 1000,
+  "reserveAddress": "addr_test1...",
+  "receiptAddress": "addr_test1...",
+  "receiptLovelace": "2500000",
+  "funding": "125000000"
+}
