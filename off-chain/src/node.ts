@@ -78,6 +78,7 @@ export function loadEnv(
   const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
   const koiosUrl = (process.env.KOIOS_URL ?? "").trim();
   const blockfrostKey = (process.env.BLOCKFROST_KEY ?? "").trim();
+  const blockfrostUrl = (process.env.BLOCKFROST_URL ?? "").trim();
 
   const missing: string[] = [];
   if (!(network in NETWORK_IDS))
@@ -88,6 +89,9 @@ export function loadEnv(
   if (indexerUrl) {
     const adminUrl = (process.env.YACI_ADMIN_URL ?? "").trim();
     provider = { kind: "yaci", url: indexerUrl, adminUrl: adminUrl || undefined };
+  } else if (blockfrostUrl) {
+    // A full Blockfrost-compatible URL, e.g. a Demeter project endpoint.
+    provider = { kind: "blockfrost", url: blockfrostUrl };
   } else if (blockfrostKey) {
     provider = { kind: "blockfrost-key", key: blockfrostKey };
   } else if (koiosUrl) {
