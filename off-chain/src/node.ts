@@ -41,6 +41,7 @@ export type ChainProvider = BlockfrostProvider | KoiosProvider | YaciProvider;
 export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
   | { kind: "koios"; url: string }
+  | { kind: "blockfrost-key"; key: string }
   | { kind: "blockfrost"; url: string };
 
 export type GiftCardEnv = {
@@ -76,6 +77,7 @@ export function loadEnv(
   const mnemonicRaw = process.env.MNEMONIC ?? "";
   const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
   const koiosUrl = (process.env.KOIOS_URL ?? "").trim();
+  const blockfrostKey = (process.env.BLOCKFROST_KEY ?? "").trim();
 
   const missing: string[] = [];
   if (!(network in NETWORK_IDS))
@@ -86,6 +88,8 @@ export function loadEnv(
   if (indexerUrl) {
     const adminUrl = (process.env.YACI_ADMIN_URL ?? "").trim();
     provider = { kind: "yaci", url: indexerUrl, adminUrl: adminUrl || undefined };
+  } else if (blockfrostKey) {
+    provider = { kind: "blockfrost-key", key: blockfrostKey };
   } else if (koiosUrl) {
     // Koios is keyless on its public endpoints; an API key is optional.
     provider = { kind: "koios", url: koiosUrl };
@@ -119,6 +123,9 @@ export function loadEnv(
 
 /** Construct the chain provider described by the resolved environment. */
 export function createProvider(config: ProviderConfig): ChainProvider {
+  if (config.kind === "blockfrost-key") {
+    return new BlockfrostProvider(config.key);
+  }
   if (config.kind === "koios") {
     return new KoiosProvider(config.url);
   }
