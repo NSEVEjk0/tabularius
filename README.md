@@ -101,17 +101,26 @@ asset (the example uses a placeholder policy id).
 
 ## Preprod
 
+Live on Cardano preprod.
+
 | Item | Value |
 | --- | --- |
 | Network | preprod |
-| Settings address | TBD |
-| Settings policy id | TBD |
-| Treasury script address | TBD |
-| Treasury policy id | TBD |
-| Example receipt tx | TBD |
+| Settings address | `addr_test1wzkuel38uhl4hp6yy80ac06ct20allud8z74tym0zqplc2cz6lc5d` |
+| Settings policy id | `adccfe27e5ff5b874421dfdc3f585a9fdfff8d38bd55936f1003fc2b` |
+| Settings token | `73657474696e6773` |
+| Settings launch tx | `725667059fc5e2746bd9c12bc85ce89534ef546c4f6c4628de03918432c655d1` |
+| Treasury script address | `addr_test1wpk4pt3s9uzh33qwmsvtuccghxu6jp805tmfhenluv2nyvqr9n9cm` |
+| Treasury script hash | `6d50ae302f0578c40edc18be6308b9b9a904efa2f69be67fe3153230` |
+| Treasury create tx | `b869b3f0aea6ce03e0caef10069b0bc6f252dc79e1c5a698debe979e2c7347b7` |
+| Example disbursement tx | `cdef8f1df05251cbf6b8d9a561478ca0e4cc324d47c7747d16c9d2152f33ab3e` |
+| Receipt output | `cdef8f1df05251cbf6b8d9a561478ca0e4cc324d47c7747d16c9d2152f33ab3e#3` |
 
-Deployment commands and the frontend `.env.example` are in the repo. Preprod
-addresses will be published here once the deployment wallet is funded.
+The example treasury is `PREPROD-DEMO / M1` with a 10 ADA budget, two
+payees, a 1 ADA reserve and a 2.5 ADA receipt. The receipt is at
+`addr_test1qrumfupfe3z6cj4grpvpqtxdzg5ywp0n2sd77yza6g5y97q4k8p0jr0eh7puxa3nuwah7dtf0apww2w8y7drz85j7p0sl4q8tc`.
+
+![Tabularius live on preprod](frontend/preprod-live.png)
 
 ## Team
 

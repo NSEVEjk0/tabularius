@@ -118,8 +118,8 @@ integration, it is the whole controlled payout flow.
 ## Roadmap
 
 - **Now:** policy treasury, three templates, any native-asset denomination,
-  Settings pause, receipt export, devnet-tested round-trip, preprod read-only
-  dashboard.
+  Settings pause, receipt export, devnet-tested round-trip, and a live preprod
+  deployment with a verified example receipt.
 - **Next:** auditor verification workspace, receipt indexer, and
   scheduled/recurring templates.
 - **Later:** Smart Wallet custody composition, policy-as-a-primitive for other
