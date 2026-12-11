@@ -179,7 +179,8 @@ async function liveState() {
 }
 
 async function serveStatic(pathname, response) {
-  const relative = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
+  const clean = pathname === "/app" || pathname === "/app/" ? "/app.html" : pathname;
+  const relative = clean === "/" ? "index.html" : clean.replace(/^\/+/, "");
   const full = normalize(join(here, relative));
   if (!full.startsWith(here)) {
     response.writeHead(403).end("Forbidden");

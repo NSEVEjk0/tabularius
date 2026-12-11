@@ -264,7 +264,12 @@ function applyTemplate() {
   $("#mandatePurpose").textContent = current.purpose;
   $("#mandateTemplate").textContent = current.label;
   $("#mandatePeriod").textContent = current.period;
+  $("#mandateBudget").textContent = `${fmt(current.budget)} ADA`;
+  $("#mandateCap").textContent = `${fmt(current.cap)} ADA`;
+  $("#mandateReserve").textContent = `${current.reserveBps / 100}%`;
+  $("#mandateSigners").textContent = `${SIGNER_THRESHOLD} of 3 council`;
   $("#mandateAllowlist").textContent = `${current.allowlist} payees`;
+  $(".app-grant").textContent = current.program;
   $("#batchTitle").textContent = current.batchTitle;
   $("#approvalDetail").textContent =
     `Net pending · reserve pending · ${current.program} ${current.purpose.split(" · ")[0]}`;

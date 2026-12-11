@@ -51,6 +51,10 @@
       }
     },
     {
+      "src": "/app",
+      "dest": "/app.html"
+    },
+    {
       "src": "/(.*)",
       "dest": "/$1",
       "headers": {
