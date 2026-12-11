@@ -12,20 +12,29 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <div class="status-strip">
+    <span class="status-strip-dot"></span>
+    Live on Cardano preprod
+    <span class="status-strip-sep">·</span>
+    Treasury PREPROD-DEMO
+    <a href="https://preprod.cardanoscan.io/transaction/cdef8f1df05251cbf6b8d9a561478ca0e4cc324d47c7747d16c9d2152f33ab3e" target="_blank" rel="noreferrer">View receipt ↗</a>
+  </div>
   <header class="site-header">
     <a class="brand" href="#top" aria-label="Tabularius home">
       <span class="brand-mark" aria-hidden="true">
         <span></span><span></span><span></span>
       </span>
       <span class="brand-name">Tabularius</span>
-      <span class="preview-badge">Preview</span>
+      <span class="preview-badge">Preprod</span>
     </a>
     <nav class="site-nav" aria-label="Primary">
       <a href="#product">Product</a>
       <a href="#how">How it works</a>
       <a href="#audit">Audit</a>
+      <a href="#security">Security</a>
       <a href="#pricing">Pricing</a>
       <a href="#live">Preprod</a>
+      <a href="#faq">FAQ</a>
     </nav>
     <a class="button button-small button-ink" href="#app">Open app</a>
   </header>
@@ -40,13 +49,13 @@
           your finance team can verify without opening a spreadsheet.
         </p>
         <div class="hero-actions">
-          <a class="button button-lime" href="#app">Run a sample batch</a>
-          <a class="button button-ghost" href="#receipt">View an audit receipt</a>
+          <a class="button button-lime" href="#app">Open the app</a>
+          <a class="button button-ghost" href="#live">See the live receipt</a>
         </div>
         <dl class="hero-stats">
-          <div><dt>3</dt><dd>templates</dd></div>
-          <div><dt>1</dt><dd>transaction</dd></div>
-          <div><dt>100%</dt><dd>auditable</dd></div>
+          <div><dt>Any</dt><dd>native asset</dd></div>
+          <div><dt>1</dt><dd>atomic batch</dd></div>
+          <div><dt>100%</dt><dd>verifiable</dd></div>
         </dl>
       </div>
 
@@ -428,6 +437,35 @@
       <p class="live-error" id="liveError" hidden></p>
     </section>
 
+
+    <section class="security" id="security">
+      <div class="section-head">
+        <p class="eyebrow">Security &amp; trust</p>
+        <h2>The rules are not<br />a promise.</h2>
+        <p class="section-lede">
+          The policy is checked by the script on every release. The protocol guardrail can pause
+          the treasury, but it cannot move a single lovelace.
+        </p>
+      </div>
+      <div class="security-grid">
+        <article class="security-card">
+          <span class="card-number">01</span>
+          <h3>Policy on-chain.</h3>
+          <p>Budget, allowlist, per-payee cap, reserve and signer threshold live in the treasury UTxO. An invalid batch fails completely.</p>
+        </article>
+        <article class="security-card">
+          <span class="card-number">02</span>
+          <h3>Guardrail, not custodian.</h3>
+          <p>ContractsLibrary Settings can pause every release. It cannot redirect payouts or change the treasury datum.</p>
+        </article>
+        <article class="security-card">
+          <span class="card-number">03</span>
+          <h3>Receipts you can check.</h3>
+          <p>Every release writes an inline receipt. A reviewer can recompute the manifest hash and verify the totals without a wallet.</p>
+        </article>
+      </div>
+    </section>
+
     <section class="pricing" id="pricing">
       <div class="section-head">
         <p class="eyebrow">Pricing</p>
@@ -481,6 +519,36 @@
       <p class="pricing-foot">Auditor seats are $49 / seat / month for read-only evidence review.</p>
     </section>
 
+
+    <section class="faq" id="faq">
+      <div class="section-head">
+        <p class="eyebrow">Questions</p>
+        <h2>Before you move<br />real money.</h2>
+      </div>
+      <div class="faq-list">
+        <details>
+          <summary>Is this a multisig?</summary>
+          <p>It uses your council keys and threshold, but a multisig alone only proves who signed. Tabularius also enforces the budget, allowlist, caps, reserve and release window, then writes the receipt.</p>
+        </details>
+        <details>
+          <summary>Which assets can a treasury pay?</summary>
+          <p>ADA or any Cardano native asset: USDM, USDCx, NIGHT or a project token. One denomination per treasury, because exact accounting should not depend on a price feed.</p>
+        </details>
+        <details>
+          <summary>What happens if the protocol is paused?</summary>
+          <p>Every release fails. The Settings instance is a guardrail only; it cannot move funds. Missing or malformed Settings also fails closed.</p>
+        </details>
+        <details>
+          <summary>Can I verify a receipt without connecting a wallet?</summary>
+          <p>Yes. The receipt is an inline datum on the release transaction. Recompute the manifest hash from the published batch and compare the gross, reserve, net and signer count.</p>
+        </details>
+        <details>
+          <summary>Is the ContractsLibrary audited?</summary>
+          <p>Not yet. It is a pre-release preview, pinned and isolated to the pause flag and the pure M-of-N predicate. The treasury validator is our own code and is covered by adversarial tests.</p>
+        </details>
+      </div>
+    </section>
+
     <section class="cta">
       <div>
         <p class="eyebrow">Start with one cycle</p>
@@ -499,7 +567,11 @@
       <span>Tabularius</span>
     </div>
     <p>Policy-enforced treasury and audit receipts on Cardano.</p>
-    <span class="footer-note">Cardano · Policy-enforced treasury</span>
+    <div class="footer-links">
+      <a href="https://github.com/NSEVEjk0/tabularius" target="_blank" rel="noreferrer">GitHub</a>
+      <a href="https://github.com/NSEVEjk0/tabularius/blob/main/PITCH.md" target="_blank" rel="noreferrer">Pitch</a>
+      <a href="https://preprod.cardanoscan.io/address/addr_test1wpk4pt3s9uzh33qwmsvtuccghxu6jp805tmfhenluv2nyvqr9n9cm" target="_blank" rel="noreferrer">Preprod treasury</a>
+    </div>
   </footer>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

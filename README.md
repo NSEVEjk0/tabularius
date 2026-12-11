@@ -120,6 +120,8 @@ The example treasury is `PREPROD-DEMO / M1` with a 10 ADA budget, two
 payees, a 1 ADA reserve and a 2.5 ADA receipt. The receipt is at
 `addr_test1qrumfupfe3z6cj4grpvpqtxdzg5ywp0n2sd77yza6g5y97q4k8p0jr0eh7puxa3nuwah7dtf0apww2w8y7drz85j7p0sl4q8tc`.
 
+![Tabularius home](frontend/screenshots/home-desktop.png)
+
 ![Tabularius live on preprod](frontend/preprod-live.png)
 
 ## Team
