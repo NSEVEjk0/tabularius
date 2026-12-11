@@ -23,5 +23,7 @@ against: if the code and the spec disagree, one of them is wrong.
 
 - [`treasury.md`](treasury.md): **Tabularius**, the policy-enforced treasury
   with audit receipts, bound to a contracts-library Settings pause flag.
+- [`multi-asset.md`](multi-asset.md): asset denominations — ADA or any Cardano
+  native asset, one per treasury. GeckoTerminal pricing is display-only.
 - [`giftcard.md`](giftcard.md): the cardano-init worked example, kept as a
   reference fixture and a test of the Settings integration.

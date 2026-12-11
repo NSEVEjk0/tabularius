@@ -2,6 +2,7 @@ import { serializeData } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
 import {
+  ADA,
   decodeTreasuryDatum,
   encodeDisbursementRedeemer,
   encodeReceiptDatum,
@@ -39,6 +40,7 @@ const state = {
   reserveCredential: { kind: "key" as const, hash: RESERVE },
   receiptCredential: { kind: "key" as const, hash: RECEIPT },
   receiptLovelace: 2_500_000n,
+  denomination: ADA,
 };
 
 describe("Tabularius encoding", () => {
@@ -56,11 +58,29 @@ describe("Tabularius encoding", () => {
       perPayeeCap: 30_000_000n,
       reserveBps: 1_000,
       receiptLovelace: 2_500_000n,
+      denomination: ADA,
       lovelace: 100n,
+      assetAmount: 0n,
     });
     expect(decoded.payees).toEqual([A, B]);
     expect(decoded.reserveCredential).toEqual({ kind: "key", hash: RESERVE });
     expect(decoded.receiptCredential).toEqual({ kind: "key", hash: RECEIPT });
+  });
+
+  it("round-trips a native-asset denomination", () => {
+    const denomination = {
+      kind: "asset" as const,
+      policyId: key("61"),
+      assetName: "5553444d",
+    };
+    const decoded = decodeTreasuryDatum(
+      serializeData(encodeTreasuryDatum({ ...state, denomination })),
+      12_000_000n,
+      500_000n,
+    );
+    expect(decoded.denomination).toEqual(denomination);
+    expect(decoded.assetAmount).toBe(500_000n);
+    expect(decoded.lovelace).toBe(12_000_000n);
   });
 
   it("encodes a script credential as constructor 1", () => {
@@ -99,6 +119,7 @@ describe("Tabularius encoding", () => {
       signerCount: 2,
       periodStart: 1_000,
       periodEnd: 2_000,
+      denomination: ADA,
     });
     expect(serializeData(data)).toMatch(/^d8799f/);
   });

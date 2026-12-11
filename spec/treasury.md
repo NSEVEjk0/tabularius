@@ -30,12 +30,12 @@ the account; the script and its ABI are identical for all three.
 
 ## Assets
 
-- **Lovelace** — the treasury holds ADA. The datum tracks the policy budget and
-  the total gross spent; the UTxO holds the actual funds.
-- **No native assets** are handled by this validator in v1. The script conserves
-  lovelace exactly; other assets on the treasury UTxO would be locked, so a
-  production deployment should keep the treasury lovelace-only or extend the
-  conservation check to every asset.
+- **Denomination** — each treasury pays in one asset: ADA or any Cardano native
+  asset (policy id + asset name). The datum tracks the policy budget and total
+  gross spent in that asset's smallest unit.
+- **ADA buffer** — a native-asset treasury also holds ADA for the transaction
+  fee and the minimum ADA on payee/reserve outputs. ADA is accounted for
+  separately from the denomination.
 
 ## Validator
 
@@ -65,6 +65,7 @@ Fields are listed in declaration order. This order is the off-chain ABI.
 | 12 | `reserve_credential` | credential | where the reserve goes |
 | 13 | `receipt_credential` | credential | where the audit receipt goes |
 | 14 | `receipt_lovelace` | int | exact lovelace in the receipt output |
+| 15 | `denomination` | ADA \| Asset{policy_id, asset_name} | the asset this treasury pays in |
 
 ### `DisbursementRedeemer`
 
@@ -94,6 +95,7 @@ Fields are listed in declaration order. This order is the off-chain ABI.
 | 9 | `signer_count` | int |
 | 10 | `period_start` | int (POSIX ms) |
 | 11 | `period_end` | int (POSIX ms) |
+| 12 | `denomination` | ADA \| Asset{policy_id, asset_name} |
 
 ## Transactions
 
@@ -108,7 +110,8 @@ cap; the UTxO may hold more lovelace, which pays future fees and the receipt.
 Spends exactly one treasury UTxO and produces:
 
 1. one output per entry, at the payee's address, for
-   `amount - reserve_for(amount)`;
+   `amount - reserve_for(amount)` in the treasury denomination;
+   for a native asset it also carries the minimum ADA;
 2. one reserve output for the exact sum of withheld reserve, unless it is zero;
 3. exactly one receipt output with `receipt_lovelace` and the expected
    `ReceiptDatum`;
@@ -138,8 +141,9 @@ The validator rejects a release unless all of these hold:
   `per_payee_cap`, and is on the allowlist.
 - **Purpose.** The redeemer's `purpose_id` equals the datum's.
 - **Exact net pay.** Each payee's total outputs equal
-  `amount - reserve_for(amount)`.
-- **Exact reserve.** The reserve credential receives exactly the withheld sum.
+  `amount - reserve_for(amount)` in the denomination.
+- **Exact reserve.** The reserve credential receives exactly the withheld sum
+  in the denomination.
 - **Exact receipt value.** The receipt credential receives exactly
   `receipt_lovelace`.
 - **Allowed outputs.** Every output goes to the treasury, a payee, the reserve
@@ -149,7 +153,11 @@ The validator rejects a release unless all of these hold:
 - **One treasury output.** Exactly one output returns to the treasury address.
 - **Exact receipt datum.** The receipt output's inline datum equals the fields
   derived from the datum and redeemer.
-- **Conservation.** `sum(input lovelace) = sum(output lovelace) + fee`.
+- **Denomination conservation.** `sum(input denomination) =
+  sum(output denomination)`, except ADA where the fee is subtracted.
+- **Fee conservation.** `sum(input lovelace) = sum(output lovelace) + fee`.
+- **Receipt clean.** A native-asset receipt output carries none of the
+  treasury denomination.
 - **Settings reference.** The Settings UTxO is present as a reference input,
   holds the settings NFT, and its `current` value decodes to
   `ProtocolSettings`.
@@ -161,7 +169,9 @@ The validator rejects a release unless all of these hold:
   delivered. Pair it with a real-world acceptance step if that matters.
 - `manifest_hash` anchors an off-chain manifest but does not prove its content.
   A verifier should recompute it from the published CSV/JSON.
-- v1 conserves lovelace only. Tokens sent to the treasury are not released by
-  this validator; keep the account lovelace-only.
+- One treasury has one denomination. A team that pays both ADA and USDM runs
+  two treasuries; the policy does not mix assets in one batch.
+- Prices shown in the UI come from GeckoTerminal/CoinGecko and are display-only;
+  the policy always enforces amounts in the denomination's own units.
 - A treasury UTxO below the minimum ADA requirement cannot be returned; the
   release builder refuses to leave less than a configurable floor.

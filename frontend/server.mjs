@@ -8,7 +8,7 @@ import {
   decodeReceiptDatum,
   decodeTreasuryDatum,
 } from "../off-chain/dist/index.js";
-import { decodeSettings } from "../off-chain/dist/index.js";
+import { decodeSettings, priceFor } from "../off-chain/dist/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const projectRoot = resolve(here, "..");
@@ -73,7 +73,21 @@ function safeDecodeTreasury(utxo) {
   };
   if (!utxo.inline_datum) return base;
   try {
-    return { ...base, decoded: decodeTreasuryDatum(utxo.inline_datum, lovelace) };
+    const first = decodeTreasuryDatum(utxo.inline_datum, lovelace);
+    const unit =
+      first.denomination.kind === "ada"
+        ? "lovelace"
+        : first.denomination.policyId + first.denomination.assetName;
+    const assetAmount =
+      first.denomination.kind === "ada"
+        ? lovelace
+        : BigInt(
+            (utxo.amount ?? []).find((a) => a.unit === unit)?.quantity ?? 0,
+          );
+    return {
+      ...base,
+      decoded: decodeTreasuryDatum(utxo.inline_datum, lovelace, assetAmount),
+    };
   } catch {
     return base;
   }
@@ -134,6 +148,13 @@ async function liveState() {
       out.treasuries = utxos
         .filter((u) => u.inline_datum)
         .map(safeDecodeTreasury);
+      await Promise.all(
+        out.treasuries.map(async (treasury) => {
+          if (treasury.decoded) {
+            treasury.price = await priceFor(treasury.decoded.denomination);
+          }
+        }),
+      );
     } catch (err) {
       out.errors.push(`treasury: ${err.message}`);
     }

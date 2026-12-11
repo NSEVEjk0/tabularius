@@ -4,10 +4,10 @@ use aiken/interval
 use cardano/address.{Address, Credential, Script, VerificationKey}
 use cardano/assets
 use cardano/address
-use cardano/assets.{AssetName, PolicyId}
+use cardano/assets.{AssetName, Assets, PolicyId}
 use contracts_library/smart_wallet/checks
 use protocol_settings.{ProtocolSettings}
-use helpers.{mock_settings_input}
+use helpers.{mock_settings_input, test_settings_policy, test_settings_token_name}
 use cardano/transaction.{
   Datum, InlineDatum, Input, NoDatum, Output, OutputReference, Transaction,
   find_input, placeholder,
@@ -23,6 +23,10 @@ use cardano/transaction.{
 // `template`, `program_id` and `purpose_id` are opaque labels: the policy is
 // identical for every template, so a treasury can be created for any of them
 // without a new validator or a new parameterisation.
+//
+// A treasury has one denomination: ADA or any native asset. Policy amounts and
+// the receipt totals are in that asset's smallest unit; native-asset treasuries
+// also carry ADA for the fee and minimum-UTxO outputs.
 //
 // The validator is parameterised by a contracts-library Settings instance
 // (policy id + token name). Each release reads `pause_protocol` from that
@@ -42,6 +46,11 @@ pub type DisbursementRedeemer {
   batch_reference: ByteArray,
 }
 
+pub type Denomination {
+  Ada
+  Asset { policy_id: PolicyId, asset_name: AssetName }
+}
+
 pub type TreasuryDatum {
   program_id: ByteArray,
   purpose_id: ByteArray,
@@ -58,6 +67,7 @@ pub type TreasuryDatum {
   reserve_credential: Credential,
   receipt_credential: Credential,
   receipt_lovelace: Int,
+  denomination: Denomination,
 }
 
 pub type ReceiptDatum {
@@ -73,6 +83,7 @@ pub type ReceiptDatum {
   signer_count: Int,
   period_start: Int,
   period_end: Int,
+  denomination: Denomination,
 }
 
 fn sum_amounts(entries: List<Entry>) -> Int {
@@ -110,12 +121,24 @@ fn is_payee(credential: Credential, allowlist: List<VerificationKeyHash>) -> Boo
   }
 }
 
-fn paid_to(tx: Transaction, payee: VerificationKeyHash) -> Int {
+fn amount_of(value: Assets, denomination: Denomination) -> Int {
+  when denomination is {
+    Ada -> assets.lovelace_of(value)
+    Asset { policy_id, asset_name } ->
+      assets.quantity_of(value, policy_id, asset_name)
+  }
+}
+
+fn paid_to(
+  tx: Transaction,
+  payee: VerificationKeyHash,
+  denomination: Denomination,
+) -> Int {
   list.foldl(tx.outputs, 0, fn(output, acc) {
     when output_credential(output) is {
       VerificationKey(hash) ->
         if hash == payee {
-          acc + assets.lovelace_of(output.value)
+          acc + amount_of(output.value, denomination)
         } else {
           acc
         }
@@ -124,7 +147,21 @@ fn paid_to(tx: Transaction, payee: VerificationKeyHash) -> Int {
   })
 }
 
-fn paid_to_credential(tx: Transaction, credential: Credential) -> Int {
+fn paid_to_asset_credential(
+  tx: Transaction,
+  credential: Credential,
+  denomination: Denomination,
+) -> Int {
+  list.foldl(tx.outputs, 0, fn(output, acc) {
+    if output_credential(output) == credential {
+      acc + amount_of(output.value, denomination)
+    } else {
+      acc
+    }
+  })
+}
+
+fn paid_to_lovelace_credential(tx: Transaction, credential: Credential) -> Int {
   list.foldl(tx.outputs, 0, fn(output, acc) {
     if output_credential(output) == credential {
       acc + assets.lovelace_of(output.value)
@@ -132,6 +169,17 @@ fn paid_to_credential(tx: Transaction, credential: Credential) -> Int {
       acc
     }
   })
+}
+
+fn receipt_has_no_asset(
+  tx: Transaction,
+  credential: Credential,
+  denomination: Denomination,
+) -> Bool {
+  when denomination is {
+    Ada -> True
+    Asset { .. } -> paid_to_asset_credential(tx, credential, denomination) == 0
+  }
 }
 
 fn count_outputs_to(tx: Transaction, address: Address) -> Int {
@@ -199,6 +247,29 @@ fn sum_lovelace_inputs(tx: Transaction) -> Int {
   list.foldl(tx.inputs, 0, fn(input, acc) { acc + assets.lovelace_of(input.output.value) })
 }
 
+fn sum_amount_outputs(tx: Transaction, denomination: Denomination) -> Int {
+  list.foldl(tx.outputs, 0, fn(output, acc) {
+    acc + amount_of(output.value, denomination)
+  })
+}
+
+fn sum_amount_inputs(tx: Transaction, denomination: Denomination) -> Int {
+  list.foldl(tx.inputs, 0, fn(input, acc) {
+    acc + amount_of(input.output.value, denomination)
+  })
+}
+
+fn amount_conserved(tx: Transaction, denomination: Denomination) -> Bool {
+  when denomination is {
+    // ADA pays the fee, so its conservation includes it.
+    Ada ->
+      sum_amount_inputs(tx, denomination) == sum_amount_outputs(tx, denomination) + tx.fee
+    // A native asset never pays the fee; ADA is accounted for separately.
+    Asset { .. } ->
+      sum_amount_inputs(tx, denomination) == sum_amount_outputs(tx, denomination)
+  }
+}
+
 pub fn validate(
   datum: TreasuryDatum,
   disbursement: DisbursementRedeemer,
@@ -234,10 +305,11 @@ pub fn validate(
     })
     && disbursement.purpose_id == datum.purpose_id
     && list.all(disbursement.entries, fn(entry) {
-      paid_to(tx, entry.payee) == net_for(entry.amount, datum.reserve_bps)
+      paid_to(tx, entry.payee, datum.denomination) == net_for(entry.amount, datum.reserve_bps)
     })
-    && paid_to_credential(tx, datum.reserve_credential) == reserve
-    && paid_to_credential(tx, datum.receipt_credential) == datum.receipt_lovelace
+    && paid_to_asset_credential(tx, datum.reserve_credential, datum.denomination) == reserve
+    && paid_to_lovelace_credential(tx, datum.receipt_credential) == datum.receipt_lovelace
+    && receipt_has_no_asset(tx, datum.receipt_credential, datum.denomination)
     && list.all(tx.outputs, fn(output) { output_allowed(output, datum, own_address) })
     && treasury_change_matches(
       tx,
@@ -261,9 +333,11 @@ pub fn validate(
         signer_count: signed,
         period_start: datum.period_start,
         period_end: datum.period_end,
+        denomination: datum.denomination,
       },
     )
     && sum_lovelace_inputs(tx) == sum_lovelace_outputs(tx) + tx.fee
+    && amount_conserved(tx, datum.denomination)
 
 }
 
@@ -327,6 +401,7 @@ fn datum() -> TreasuryDatum {
     reserve_credential: VerificationKey(vk_reserve),
     receipt_credential: VerificationKey(vk_receipt),
     receipt_lovelace: 2_000_000,
+    denomination: Ada,
   }
 }
 
@@ -356,6 +431,7 @@ fn receipt_datum() -> ReceiptDatum {
     signer_count: 2,
     period_start: 1_000,
     period_end: 2_000,
+    denomination: Ada,
   }
 }
 
@@ -391,8 +467,184 @@ fn valid_tx() -> Transaction {
   }
 }
 
+const asset_policy = #"61616161616161616161616161616161616161616161616161616161"
+const asset_name = "USDM"
+
+fn native_denomination() -> Denomination {
+  Asset { policy_id: asset_policy, asset_name }
+}
+
+fn native_datum() -> TreasuryDatum {
+  TreasuryDatum {
+    ..datum(),
+    budget: 10_000,
+    per_payee_cap: 5_000,
+    denomination: native_denomination(),
+  }
+}
+
+fn native_disbursement() -> DisbursementRedeemer {
+  DisbursementRedeemer {
+    entries: [
+      Entry { payee: vk_a, amount: 4_000, reference: "INV-1" },
+      Entry { payee: vk_b, amount: 2_000, reference: "INV-2" },
+    ],
+    manifest_hash: "manifest-hash",
+    purpose_id: "M2",
+    batch_reference: "BATCH-2026-12",
+  }
+}
+
+fn native_receipt() -> ReceiptDatum {
+  ReceiptDatum {
+    ..receipt_datum(),
+    gross: 6_000,
+    reserve: 600,
+    net: 5_400,
+    denomination: native_denomination(),
+  }
+}
+
+fn native_value(lovelace: Int, quantity: Int) -> Assets {
+  assets.from_lovelace(lovelace)
+    |> assets.add(asset_policy, asset_name, quantity)
+}
+
+fn native_out(address: Address, lovelace: Int, quantity: Int, datum: Datum) -> Output {
+  Output {
+    address,
+    value: native_value(lovelace, quantity),
+    datum,
+    reference_script: None,
+  }
+}
+
+fn native_tx() -> Transaction {
+  Transaction {
+    ..placeholder,
+    inputs: [
+      Input {
+        output_reference: own_ref(),
+        output: native_out(
+          script_address(),
+          100_000_000,
+          10_000,
+          InlineDatum(as_data(native_datum())),
+        ),
+      },
+    ],
+    outputs: [
+      native_out(address.from_verification_key(vk_a), 2_000_000, 3_600, NoDatum),
+      native_out(address.from_verification_key(vk_b), 2_000_000, 1_800, NoDatum),
+      native_out(address.from_verification_key(vk_reserve), 2_000_000, 600, NoDatum),
+      out(address.from_verification_key(vk_receipt), 2_000_000, InlineDatum(as_data(native_receipt()))),
+      native_out(
+        script_address(),
+        91_900_000,
+        4_000,
+        InlineDatum(as_data(TreasuryDatum { ..native_datum(), spent: 6_000 })),
+      ),
+    ],
+    fee: 100_000,
+    validity_range: interval.between(1_100, 1_900),
+    extra_signatories: [council_a, council_b],
+    reference_inputs: [mock_settings_input(False)],
+  }
+}
+
+test valid_native_asset_disbursement() {
+  validate(
+    native_datum(),
+    native_disbursement(),
+    settings(False),
+    own_ref(),
+    native_tx(),
+  )
+}
+
+test rejects_native_asset_wrong_amount() fail {
+  let tx = Transaction {
+    ..native_tx(),
+    outputs: [
+      native_out(address.from_verification_key(vk_a), 2_000_000, 3_500, NoDatum),
+      native_out(address.from_verification_key(vk_b), 2_000_000, 1_800, NoDatum),
+      native_out(address.from_verification_key(vk_reserve), 2_000_000, 600, NoDatum),
+      out(address.from_verification_key(vk_receipt), 2_000_000, InlineDatum(as_data(native_receipt()))),
+      native_out(
+        script_address(),
+        91_900_000,
+        4_100,
+        InlineDatum(as_data(TreasuryDatum { ..native_datum(), spent: 6_000 })),
+      ),
+    ],
+  }
+  validate(native_datum(), native_disbursement(), settings(False), own_ref(), tx)
+}
+
+test rejects_native_asset_leaking_to_receipt() fail {
+  let tx = Transaction {
+    ..native_tx(),
+    outputs: [
+      native_out(address.from_verification_key(vk_a), 2_000_000, 3_600, NoDatum),
+      native_out(address.from_verification_key(vk_b), 2_000_000, 1_800, NoDatum),
+      native_out(address.from_verification_key(vk_reserve), 2_000_000, 600, NoDatum),
+      native_out(
+        address.from_verification_key(vk_receipt),
+        2_000_000,
+        1,
+        InlineDatum(as_data(native_receipt())),
+      ),
+      native_out(
+        script_address(),
+        91_900_000,
+        3_999,
+        InlineDatum(as_data(TreasuryDatum { ..native_datum(), spent: 6_000 })),
+      ),
+    ],
+  }
+  validate(native_datum(), native_disbursement(), settings(False), own_ref(), tx)
+}
+
 test valid_disbursement() {
   validate(datum(), disbursement(), settings(False), own_ref(), valid_tx())
+}
+
+test validator_accepts_when_live() {
+  treasury.spend(
+    test_settings_policy,
+    test_settings_token_name,
+    Some(as_data(datum())),
+    as_data(disbursement()),
+    own_ref(),
+    valid_tx(),
+  )
+}
+
+test validator_rejects_when_paused() fail {
+  let tx = Transaction {
+    ..valid_tx(),
+    reference_inputs: [mock_settings_input(True)],
+  }
+  treasury.spend(
+    test_settings_policy,
+    test_settings_token_name,
+    Some(as_data(datum())),
+    as_data(disbursement()),
+    own_ref(),
+    tx,
+  )
+}
+
+test validator_rejects_without_settings() fail {
+  let tx = Transaction { ..valid_tx(), reference_inputs: [] }
+  treasury.spend(
+    test_settings_policy,
+    test_settings_token_name,
+    Some(as_data(datum())),
+    as_data(disbursement()),
+    own_ref(),
+    tx,
+  )
 }
 
 test accepts_second_template() {

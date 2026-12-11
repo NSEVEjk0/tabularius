@@ -11,13 +11,38 @@ function cell(text) {
   return td;
 }
 
+function assetSymbol(denomination, price) {
+  if (denomination?.kind === "ada") return "ADA";
+  if (price?.symbol) return price.symbol;
+  const hex = denomination?.assetName ?? "";
+  try {
+    const bytes = hex.match(/.{2}/g)?.map((b) => parseInt(b, 16)) ?? [];
+    return new TextDecoder().decode(new Uint8Array(bytes)) || "asset";
+  } catch {
+    return "asset";
+  }
+}
+
+function fmtUnits(amount, denomination, price) {
+  const decimals = denomination?.kind === "ada" ? 6 : price?.decimals ?? 0;
+  const value = Number(amount) / 10 ** decimals;
+  return `${value.toLocaleString("en-US", { maximumFractionDigits: 6 })} ${assetSymbol(denomination, price)}`;
+}
+
+function fmtUsd(amount, denomination, price) {
+  if (!price) return "—";
+  const decimals = denomination?.kind === "ada" ? 6 : price.decimals ?? 0;
+  const value = (Number(amount) / 10 ** decimals) * price.usd;
+  return `$${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+}
+
 function renderRows(treasuries) {
   const body = $("#liveRows");
   body.replaceChildren();
   if (!treasuries.length) {
     const row = document.createElement("tr");
     const td = cell("No treasury UTxOs at the configured address.");
-    td.colSpan = 6;
+    td.colSpan = 7;
     row.appendChild(td);
     body.appendChild(row);
     return;
@@ -28,13 +53,19 @@ function renderRows(treasuries) {
     row.appendChild(cell(decoded?.programId ?? "—"));
     row.appendChild(cell(decoded?.purposeId ?? "—"));
     row.appendChild(cell(decoded?.template ?? "—"));
-    const budget = cell(decoded ? fmtAda(decoded.budget) : "—");
-    const spent = cell(decoded ? fmtAda(decoded.spent) : "—");
-    const balance = cell(fmtAda(treasury.lovelace));
+    const denom = decoded?.denomination;
+    const price = treasury.price ?? null;
+    const budget = cell(decoded ? fmtUnits(decoded.budget, denom, price) : "—");
+    const spent = cell(decoded ? fmtUnits(decoded.spent, denom, price) : "—");
+    const balanceAmount =
+      denom?.kind === "ada" ? treasury.lovelace : decoded?.assetAmount ?? 0;
+    const balance = cell(fmtUnits(balanceAmount, denom, price));
+    const usd = cell(fmtUsd(balanceAmount, denom, price));
     budget.className = "num";
     spent.className = "num";
     balance.className = "num";
-    row.append(budget, spent, balance);
+    usd.className = "num";
+    row.append(budget, spent, balance, usd);
     body.appendChild(row);
   }
 }
@@ -59,12 +90,27 @@ async function loadLive() {
       ? `Settings ${state.settings.txHash?.slice(0, 10) ?? ""}…`
       : "No Settings UTxO found";
     const count = state.treasuries.length;
-    const balance = state.treasuries.reduce((sum, t) => sum + BigInt(t.lovelace), 0n);
+    const priced = state.treasuries.filter((t) => t.price && t.decoded);
+    const usdTotal = priced.reduce((sum, t) => {
+      const denom = t.decoded.denomination;
+      const decimals = denom?.kind === "ada" ? 6 : t.price.decimals ?? 0;
+      const amount = denom?.kind === "ada" ? BigInt(t.lovelace) : BigInt(t.decoded.assetAmount ?? 0);
+      return sum + (Number(amount) / 10 ** decimals) * t.price.usd;
+    }, 0);
     $("#liveCount").textContent = String(count);
-    $("#liveBalance").textContent = `${fmtAda(balance)} total`;
+    $("#liveBalance").textContent = priced.length
+      ? `≈ $${usdTotal.toLocaleString("en-US", { maximumFractionDigits: 2 })} across ${count}`
+      : `${count} treasury${count === 1 ? "" : "s"}`;
     const receipts = state.receipts ?? [];
-    $("#liveReceipt").textContent = receipts.length
-      ? fmtAda(receipts[0].decoded?.net ?? receipts[0].lovelace)
+    const latestReceipt = receipts[0];
+    $("#liveReceipt").textContent = latestReceipt
+      ? latestReceipt.decoded
+        ? fmtUnits(
+            latestReceipt.decoded.net,
+            latestReceipt.decoded.denomination,
+            null,
+          )
+        : `${Number(latestReceipt.lovelace) / 1e6} ADA`
       : "—";
     $("#liveReceiptNote").textContent = receipts.length
       ? `${receipts.length} receipt${receipts.length === 1 ? "" : "s"} on preprod`

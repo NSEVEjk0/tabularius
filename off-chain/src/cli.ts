@@ -2,7 +2,12 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { hasBundledBlueprint } from "./contract.js";
-import { getTreasuryValidators, TreasuryTemplate } from "./treasury.js";
+import {
+  ADA,
+  Denomination,
+  getTreasuryValidators,
+  TreasuryTemplate,
+} from "./treasury.js";
 import {
   createTreasuryContractFromEnv,
   createWalletFromEnv,
@@ -64,6 +69,19 @@ function int(value: unknown, name: string): number {
   const parsed = Number(value);
   if (!Number.isSafeInteger(parsed)) throw new Error(`Field "${name}" must be an integer`);
   return parsed;
+}
+
+function denomination(value: unknown): Denomination {
+  if (value === undefined || value === "ada") return ADA;
+  if (value && typeof value === "object") {
+    const raw = value as Json;
+    return {
+      kind: "asset",
+      policyId: str(raw.policyId, "denomination.policyId"),
+      assetName: str(raw.assetName, "denomination.assetName"),
+    };
+  }
+  throw new Error('Field "denomination" must be "ada" or { policyId, assetName }');
 }
 
 function strings(value: unknown, name: string): string[] {
@@ -224,6 +242,7 @@ async function create(path: string): Promise<void> {
     programId: str(config.programId, "programId"),
     purposeId: str(config.purposeId, "purposeId"),
     template: str(config.template, "template") as TreasuryTemplate,
+    denomination: denomination(config.denomination),
     council: strings(config.council, "council"),
     threshold: int(config.threshold, "threshold"),
     budget: big(config.budget, "budget"),
@@ -240,6 +259,10 @@ async function create(path: string): Promise<void> {
         ? undefined
         : big(config.receiptLovelace, "receiptLovelace"),
     funding: config.funding === undefined ? undefined : big(config.funding, "funding"),
+    assetFunding:
+      config.assetFunding === undefined
+        ? undefined
+        : big(config.assetFunding, "assetFunding"),
   });
   await built.sign();
   await built.submit();

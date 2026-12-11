@@ -2,6 +2,7 @@
   "programId": "GR-2026-012",
   "purposeId": "M2",
   "template": "grant-payroll",
+  "denomination": "ada",
   "council": ["addr_test1..."],
   "threshold": 2,
   "budget": "120000000",

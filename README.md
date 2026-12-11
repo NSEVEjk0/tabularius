@@ -52,7 +52,8 @@ workflow today: bookkeeping, spreadsheet administration, or council time.
 
 The free tier is the entry point. The recurring fee follows the payout and audit
 cycle: every run adds a receipt in the same format, which raises switching costs
-over time.
+over time. The paid pilot offer is in [`PILOT.md`](PILOT.md); the security
+boundary is in [`SECURITY.md`](SECURITY.md).
 
 ## The details
 
@@ -66,6 +67,11 @@ over time.
   council threshold.
 - **One validator, three templates.** Grants, vendors and DAO payroll do not need
   separate contracts.
+- **Any native asset.** ADA, USDM, USDCx or any Cardano token; one denomination
+  per treasury, with exact asset accounting and an ADA fee buffer. USD values
+  are display-only from GeckoTerminal/CoinGecko.
+- **Fits existing custody.** For large public treasuries, it is the payout and
+  evidence layer above audited custody, not a replacement for it.
 
 ## Built with
 
@@ -89,6 +95,9 @@ just -f off-chain/Justfile settings-init
 just -f off-chain/Justfile create examples/treasury.config.json
 just -f off-chain/Justfile disburse examples/batch.json
 ```
+
+`examples/treasury.usdm.config.json` is the same policy denominated in a native
+asset (the example uses a placeholder policy id).
 
 ## Preprod
 

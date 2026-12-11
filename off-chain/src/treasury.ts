@@ -41,6 +41,28 @@ export type TreasuryTemplate = (typeof TREASURY_TEMPLATES)[number] | (string & {
 
 export type TreasuryProvider = IFetcher & ISubmitter;
 
+/**
+ * What a treasury pays in. One treasury has one denomination, chosen at
+ * creation; any Cardano native asset is supported. Exact asset accounting is
+ * the reason for one denomination per treasury.
+ */
+export type Denomination =
+  | { kind: "ada" }
+  | { kind: "asset"; policyId: string; assetName: string };
+
+export const ADA: Denomination = { kind: "ada" };
+
+/** The Mesh unit for a denomination: "lovelace" or policy id + asset name. */
+export function denominationUnit(denomination: Denomination): string {
+  return denomination.kind === "ada"
+    ? "lovelace"
+    : denomination.policyId + denomination.assetName;
+}
+
+export function isAda(denomination: Denomination): boolean {
+  return denomination.kind === "ada";
+}
+
 export type TreasuryScripts = {
   /** Compiled `treasury.spend` validator, with the Settings parameters applied. */
   spendScript: string;
@@ -58,14 +80,16 @@ export type TreasuryConfig = {
   council: string[];
   /** Signatures required to release a disbursement. */
   threshold: number;
-  /** Maximum total gross the treasury may disburse, in lovelace. */
+  /** What the treasury pays in. Defaults to ADA. */
+  denomination?: Denomination;
+  /** Maximum total gross the treasury may disburse, in denomination units. */
   budget: bigint;
   spent?: bigint;
   /** First instant a disbursement may be valid, POSIX milliseconds. */
   periodStart: number;
   /** Last instant a disbursement may be valid, POSIX milliseconds. */
   periodEnd: number;
-  /** Maximum gross for one payee in one batch, in lovelace. */
+  /** Maximum gross for one payee in one batch, in denomination units. */
   perPayeeCap: bigint;
   /** Allowlisted payees, as bech32 addresses or payment key hashes. */
   payees: string[];
@@ -77,8 +101,13 @@ export type TreasuryConfig = {
   receiptAddress: string;
   /** Lovelace locked in the receipt output. Default 2.5 ADA. */
   receiptLovelace?: bigint;
-  /** Lovelace locked in the initial treasury output. Defaults to `budget`. */
+  /**
+   * Lovelace locked in the initial treasury output. For ADA this defaults to
+   * `budget`; for a native asset it defaults to a 10 ADA fee/min-UTxO buffer.
+   */
   funding?: bigint;
+  /** Asset quantity locked in the initial treasury output. Defaults to `budget`. */
+  assetFunding?: bigint;
 };
 
 /** A decoded treasury datum, with addresses resolved for display. */
@@ -98,7 +127,9 @@ export type TreasuryState = {
   reserveCredential: TreasuryCredential;
   receiptCredential: TreasuryCredential;
   receiptLovelace: bigint;
+  denomination: Denomination;
   lovelace: bigint;
+  assetAmount: bigint;
 };
 
 export type TreasuryCredential = {
@@ -109,7 +140,7 @@ export type TreasuryCredential = {
 export type PayeeEntry = {
   /** Where the net payment goes (bech32 address). */
   address: string;
-  /** Gross amount for this payee, in lovelace. */
+  /** Gross amount for this payee, in the treasury's denomination. */
   amount: bigint;
   /** Invoice, ticket or line reference carried into the audit trail. */
   reference: string;
@@ -143,11 +174,15 @@ export type DisburseOptions = {
   receiptLovelace?: bigint;
   /** Minimum lovelace left in the treasury change output. Default 2.5 ADA. */
   minChange?: bigint;
+  /** ADA attached to each native-asset payee/reserve output. Default 2 ADA. */
+  minOutputLovelace?: bigint;
 };
 
 const DEFAULT_RECEIPT_LOVELACE = 2_500_000n;
 const DEFAULT_FEE = 2_000_000n;
 const DEFAULT_MIN_CHANGE = 2_500_000n;
+const DEFAULT_ASSET_MIN_OUTPUT = 2_000_000n;
+const DEFAULT_ASSET_ADA_BUFFER = 30_000_000n;
 
 /** The treasury validator bundled at build time. */
 export function getTreasuryValidators(
@@ -208,6 +243,23 @@ function text(value: unknown): string {
   }
 }
 
+function denominationData(denomination: Denomination) {
+  return denomination.kind === "ada"
+    ? mConStr(0, [])
+    : mConStr(1, [denomination.policyId, denomination.assetName]);
+}
+
+function denominationOf(value: unknown): Denomination {
+  const constructor = Number((value as { constructor?: bigint }).constructor ?? 0);
+  const fields = (value as { fields?: unknown[] }).fields ?? [];
+  if (constructor === 0) return ADA;
+  return {
+    kind: "asset",
+    policyId: bytes(fields[0]),
+    assetName: bytes(fields[1]),
+  };
+}
+
 function credentialOf(value: unknown): TreasuryCredential {
   const constructor = Number((value as { constructor?: bigint }).constructor ?? 0);
   const fields = (value as { fields?: unknown[] }).fields ?? [];
@@ -240,6 +292,15 @@ export function lovelaceOf(utxo: UTxO): bigint {
   return BigInt(entry?.quantity ?? 0);
 }
 
+/** The treasury denomination held by a UTxO. */
+export function assetAmountOf(utxo: UTxO, denomination: Denomination): bigint {
+  if (denomination.kind === "ada") return lovelaceOf(utxo);
+  const entry = utxo.output.amount.find(
+    (a) => a.unit === denominationUnit(denomination),
+  );
+  return BigInt(entry?.quantity ?? 0);
+}
+
 export function reserveFor(amount: bigint, bps: number): bigint {
   return (amount * BigInt(bps)) / 10_000n;
 }
@@ -265,6 +326,7 @@ export function encodeTreasuryDatum(config: {
   reserveCredential: TreasuryCredential;
   receiptCredential: TreasuryCredential;
   receiptLovelace: bigint;
+  denomination: Denomination;
 }) {
   return mConStr(0, [
     config.programId,
@@ -282,6 +344,7 @@ export function encodeTreasuryDatum(config: {
     mCredential(config.reserveCredential.hash, config.reserveCredential.kind === "script"),
     mCredential(config.receiptCredential.hash, config.receiptCredential.kind === "script"),
     config.receiptLovelace,
+    denominationData(config.denomination),
   ]);
 }
 
@@ -316,6 +379,7 @@ export function encodeReceiptDatum(input: {
   signerCount: number;
   periodStart: number;
   periodEnd: number;
+  denomination: Denomination;
 }) {
   return mConStr(0, [
     input.programId,
@@ -330,16 +394,21 @@ export function encodeReceiptDatum(input: {
     input.signerCount,
     input.periodStart,
     input.periodEnd,
+    denominationData(input.denomination),
   ]);
 }
 
 /** Decode an inline treasury datum from a script UTxO. */
-export function decodeTreasuryDatum(plutusData: string, lovelace = 0n): TreasuryState {
+export function decodeTreasuryDatum(
+  plutusData: string,
+  lovelace = 0n,
+  assetAmount = 0n,
+): TreasuryState {
   const decoded = deserializeDatum(plutusData) as {
     fields?: unknown[];
   };
   const fields = decoded.fields ?? [];
-  if (fields.length < 15) {
+  if (fields.length < 16) {
     throw new Error(`Not a Tabularius treasury datum (${fields.length} fields)`);
   }
   return {
@@ -358,7 +427,9 @@ export function decodeTreasuryDatum(plutusData: string, lovelace = 0n): Treasury
     reserveCredential: credentialOf(fields[12]),
     receiptCredential: credentialOf(fields[13]),
     receiptLovelace: integer(fields[14]),
+    denomination: denominationOf(fields[15]),
     lovelace,
+    assetAmount,
   };
 }
 
@@ -377,13 +448,14 @@ export type ReceiptState = {
   signerCount: number;
   periodStart: number;
   periodEnd: number;
+  denomination: Denomination;
 };
 
 /** Decode an inline audit receipt datum from a receipt UTxO. */
 export function decodeReceiptDatum(plutusData: string): ReceiptState {
   const decoded = deserializeDatum(plutusData) as { fields?: unknown[] };
   const fields = decoded.fields ?? [];
-  if (fields.length < 12) {
+  if (fields.length < 13) {
     throw new Error(`Not a Tabularius receipt datum (${fields.length} fields)`);
   }
   return {
@@ -400,6 +472,7 @@ export function decodeReceiptDatum(plutusData: string): ReceiptState {
     signerCount: Number(integer(fields[9])),
     periodStart: Number(integer(fields[10])),
     periodEnd: Number(integer(fields[11])),
+    denomination: denominationOf(fields[12]),
   };
 }
 
@@ -467,6 +540,15 @@ export class TreasuryContract {
     if (payees.length !== config.payees.length) {
       throw new Error("payees contains duplicate key hashes");
     }
+    const denomination = config.denomination ?? ADA;
+    if (denomination.kind === "asset") {
+      if (!/^[0-9a-fA-F]{56}$/.test(denomination.policyId)) {
+        throw new Error("asset policyId must be 28 bytes of hex");
+      }
+      if (!/^[0-9a-fA-F]*$/.test(denomination.assetName)) {
+        throw new Error("asset assetName must be hex");
+      }
+    }
     const receiptLovelace = config.receiptLovelace ?? DEFAULT_RECEIPT_LOVELACE;
     const reserveCredential = addressCredential(config.reserveAddress);
     const receiptCredential = addressCredential(config.receiptAddress);
@@ -491,18 +573,42 @@ export class TreasuryContract {
     if (receiptLovelace <= 0n) {
       throw new Error("receiptLovelace must be positive");
     }
-    const funding = config.funding ?? config.budget;
-    if (funding < config.budget) {
-      throw new Error("funding must be at least the treasury budget");
-    }
-    if (funding <= config.budget && config.budget < receiptLovelace + DEFAULT_FEE) {
-      throw new Error("budget must leave room for a receipt output and a fee");
+    const funding =
+      config.funding ??
+      (denomination.kind === "ada" ? config.budget : DEFAULT_ASSET_ADA_BUFFER);
+    const assetFunding =
+      denomination.kind === "ada"
+        ? 0n
+        : config.assetFunding ?? config.budget;
+    if (denomination.kind === "ada") {
+      if (funding < config.budget) {
+        throw new Error("funding must be at least the treasury budget");
+      }
+      if (funding <= config.budget && config.budget < receiptLovelace + DEFAULT_FEE) {
+        throw new Error("budget must leave room for a receipt output and a fee");
+      }
+    } else {
+      if (assetFunding < config.budget) {
+        throw new Error("assetFunding must be at least the treasury budget");
+      }
+      const minimumAda =
+        receiptLovelace +
+        DEFAULT_FEE +
+        DEFAULT_ASSET_MIN_OUTPUT * 2n +
+        DEFAULT_MIN_CHANGE;
+      if (funding < minimumAda) {
+        throw new Error(
+          `funding must cover at least ${minimumAda} lovelace of fee/min-UTxO`,
+        );
+      }
     }
     return {
       council,
       payees,
       receiptLovelace,
       funding,
+      assetFunding,
+      denomination,
       reserveCredential,
       receiptCredential,
     };
@@ -531,6 +637,7 @@ export class TreasuryContract {
       reserveCredential: normalised.reserveCredential,
       receiptCredential: normalised.receiptCredential,
       receiptLovelace: normalised.receiptLovelace,
+      denomination: normalised.denomination,
     });
 
     return this.builder.build(
@@ -538,7 +645,15 @@ export class TreasuryContract {
         spend.pubKey({ utxo: seed, label: "funding" }),
         output({
           address: this.address,
-          value: { lovelace: normalised.funding },
+          value: {
+            lovelace: normalised.funding,
+            ...(normalised.denomination.kind === "asset"
+              ? {
+                  [denominationUnit(normalised.denomination)]:
+                    normalised.assetFunding,
+                }
+              : {}),
+          },
           datum: { type: "inline", data: datum },
           label: "treasury",
         }),
@@ -637,12 +752,29 @@ export class TreasuryContract {
     const receiptLovelace = options.receiptLovelace ?? state.receiptLovelace;
     const fee = options.fee ?? DEFAULT_FEE;
     const minChange = options.minChange ?? DEFAULT_MIN_CHANGE;
-    const treasuryValue = lovelaceOf(treasuryUtxo);
-    const change = treasuryValue - check.net - check.reserve - receiptLovelace - fee;
-    if (change < minChange) {
+    const minOutputAda = options.minOutputLovelace ?? DEFAULT_ASSET_MIN_OUTPUT;
+    const treasuryLovelace = lovelaceOf(treasuryUtxo);
+    const treasuryAsset = assetAmountOf(treasuryUtxo, state.denomination);
+    const native = state.denomination.kind === "asset";
+    const reserveOutputCount = check.reserve > 0n ? 1n : 0n;
+    const minAdaOutputs = native
+      ? minOutputAda * (BigInt(options.entries.length) + reserveOutputCount)
+      : 0n;
+    const changeLovelace = native
+      ? treasuryLovelace - minAdaOutputs - receiptLovelace - fee
+      : treasuryLovelace - check.net - check.reserve - receiptLovelace - fee;
+    const changeAsset = native
+      ? treasuryAsset - check.net - check.reserve
+      : 0n;
+    if (changeLovelace < minChange) {
       throw new Error(
-        `Treasury would be left with ${change} lovelace; keep at least ${minChange}. ` +
+        `Treasury would be left with ${changeLovelace} lovelace; keep at least ${minChange}. ` +
           "Fund the treasury with more ADA or reduce the batch.",
+      );
+    }
+    if (changeAsset < 0n) {
+      throw new Error(
+        "The treasury does not hold enough of its denomination for this batch",
       );
     }
 
@@ -674,6 +806,7 @@ export class TreasuryContract {
       signerCount,
       periodStart: state.periodStart,
       periodEnd: state.periodEnd,
+      denomination: state.denomination,
     });
     const nextTreasury = encodeTreasuryDatum({
       ...state,
@@ -696,7 +829,19 @@ export class TreasuryContract {
       ...options.entries.map((entry) =>
         output({
           address: entry.address,
-          value: { lovelace: netFor(entry.amount, state.reserveBps) },
+          value: {
+            lovelace: native
+              ? minOutputAda
+              : netFor(entry.amount, state.reserveBps),
+            ...(native
+              ? {
+                  [denominationUnit(state.denomination)]: netFor(
+                    entry.amount,
+                    state.reserveBps,
+                  ),
+                }
+              : {}),
+          },
           label: `pay:${entry.reference}`,
         }),
       ),
@@ -704,7 +849,14 @@ export class TreasuryContract {
         ? [
             output({
               address: options.reserveAddress,
-              value: { lovelace: check.reserve },
+              value: {
+                lovelace: native ? minOutputAda : check.reserve,
+                ...(native
+                  ? {
+                      [denominationUnit(state.denomination)]: check.reserve,
+                    }
+                  : {}),
+              },
               label: "reserve",
             }),
           ]
@@ -717,7 +869,12 @@ export class TreasuryContract {
       }),
       output({
         address: this.address,
-        value: { lovelace: change },
+        value: {
+          lovelace: changeLovelace,
+          ...(native
+            ? { [denominationUnit(state.denomination)]: changeAsset }
+            : {}),
+        },
         datum: { type: "inline", data: nextTreasury },
         label: "treasury-change",
       }),
@@ -745,6 +902,16 @@ export class TreasuryContract {
     const utxos = await this.provider.fetchAddressUTxOs(address);
     return utxos
       .filter((u) => u.output.plutusData !== undefined)
-      .map((u) => decodeTreasuryDatum(u.output.plutusData!, lovelaceOf(u)));
+      .map((u) => {
+        const base = decodeTreasuryDatum(
+          u.output.plutusData!,
+          lovelaceOf(u),
+        );
+        return decodeTreasuryDatum(
+          u.output.plutusData!,
+          lovelaceOf(u),
+          assetAmountOf(u, base.denomination),
+        );
+      });
   };
 }

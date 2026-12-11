@@ -92,6 +92,11 @@ is the combination: **policy in the treasury UTxO + one atomic batch + a
 structured receipt produced with the payout**, packaged for teams that already
 have an audit obligation.
 
+For a large public treasury already using audited custody (for example
+Sundae/Intersect contracts), Tabularius is the workflow and evidence layer above
+that custody, not a replacement for it. For a team that does not have a custom
+integration, it is the whole controlled payout flow.
+
 ## Go-to-market
 
 1. Start with grant-funded teams and DAOs already running monthly payouts.
@@ -112,18 +117,25 @@ have an audit obligation.
 
 ## Roadmap
 
-- **Now:** policy treasury, three templates, Settings pause, receipt export,
-  devnet-tested round-trip, preprod read-only dashboard.
-- **Next:** auditor verification workspace, receipt indexer, scheduled/recurring
-  templates, multi-asset (USDM/USDCx) payouts.
+- **Now:** policy treasury, three templates, any native-asset denomination,
+  Settings pause, receipt export, devnet-tested round-trip, preprod read-only
+  dashboard.
+- **Next:** auditor verification workspace, receipt indexer, and
+  scheduled/recurring templates.
 - **Later:** Smart Wallet custody composition, policy-as-a-primitive for other
   protocols, selective-disclosure evidence.
 
 ## Risks and honest limits
 
-- v1 is ADA-only; teams that pay stablecoins need the multi-asset extension.
+- One treasury has one denomination. ADA, USDM/USDCx or any native asset is
+  supported; mixed-asset baskets are not. USD prices are display-only from
+  GeckoTerminal/CoinGecko (`spec/multi-asset.md`).
 - The script enforces the policy, not real-world delivery; pair it with an
   acceptance step where that matters.
-- ContractsLibrary is a pre-release preview and is not audited.
+- ContractsLibrary is a pre-release preview and is not audited. The trust
+  boundary is documented in [`SECURITY.md`](SECURITY.md): Settings can pause,
+  not move funds.
+- No customer LOIs yet. The paid pilot offer and LOI template are in
+  [`PILOT.md`](PILOT.md).
 - The market of funded teams/DAOs is real but not mass-market; vendor payouts
   are the larger expansion path.

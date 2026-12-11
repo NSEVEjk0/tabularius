@@ -8,6 +8,7 @@ import {
   type NetworkInput,
   YaciProvider,
 } from "@meshsdk/core";
+import { KoiosProvider } from "@meshsdk/provider";
 
 import { GiftCardContract } from "./contract.js";
 import { chainTime, ProtocolSettings, type SettingsDeployment } from "./settings.js";
@@ -35,10 +36,11 @@ const demeterUrl = (network: Network, apiKey: string) =>
 //     needed, and the devnet's faucet (YACI_ADMIN_URL) can fund wallets.
 //   • INDEXER_URL absent → Demeter's Blockfrost-compatible API, which needs
 //     DEMETER_API_KEY.
-export type ChainProvider = BlockfrostProvider | YaciProvider;
+export type ChainProvider = BlockfrostProvider | KoiosProvider | YaciProvider;
 
 export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
+  | { kind: "koios"; url: string }
   | { kind: "blockfrost"; url: string };
 
 export type GiftCardEnv = {
@@ -73,6 +75,7 @@ export function loadEnv(
   const network = (process.env.CARDANO_NETWORK ?? "preview") as Network;
   const mnemonicRaw = process.env.MNEMONIC ?? "";
   const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
+  const koiosUrl = (process.env.KOIOS_URL ?? "").trim();
 
   const missing: string[] = [];
   if (!(network in NETWORK_IDS))
@@ -83,9 +86,16 @@ export function loadEnv(
   if (indexerUrl) {
     const adminUrl = (process.env.YACI_ADMIN_URL ?? "").trim();
     provider = { kind: "yaci", url: indexerUrl, adminUrl: adminUrl || undefined };
+  } else if (koiosUrl) {
+    // Koios is keyless on its public endpoints; an API key is optional.
+    provider = { kind: "koios", url: koiosUrl };
   } else {
     const apiKey = (process.env.DEMETER_API_KEY ?? "").trim();
-    if (!apiKey) missing.push("DEMETER_API_KEY (or start a local devnet: INDEXER_URL)");
+    if (!apiKey) {
+      missing.push(
+        "DEMETER_API_KEY, KOIOS_URL, or a local devnet (INDEXER_URL)",
+      );
+    }
     provider = {
       kind: "blockfrost",
       url: demeterUrl(network in NETWORK_IDS ? network : "preview", apiKey),
@@ -109,6 +119,9 @@ export function loadEnv(
 
 /** Construct the chain provider described by the resolved environment. */
 export function createProvider(config: ProviderConfig): ChainProvider {
+  if (config.kind === "koios") {
+    return new KoiosProvider(config.url);
+  }
   if (config.kind === "yaci") {
     // Two-arg form wires up the faucet/topup admin API when available.
     return config.adminUrl
