@@ -269,11 +269,14 @@ class SubmitApiProvider extends KoiosRestProvider {
 
   constructor(baseUrl: string, submitUrl: string) {
     super(baseUrl);
-    this.submitUrl = submitUrl.replace(/\/$/, "");
+    this.submitUrl = submitUrl.replace(/\/$/, "").replace(/\/api$/, "");
   }
 
   async submitTx(txHex: string): Promise<string> {
-    const response = await fetch(`${this.submitUrl}/api/submit/tx`, {
+    const endpoint = this.submitUrl.endsWith("/api/submit/tx")
+      ? this.submitUrl
+      : `${this.submitUrl}/api/submit/tx`;
+    const response = await fetch(endpoint, {
       method: "POST",
       headers: { "content-type": "application/cbor" },
       body: Buffer.from(txHex, "hex"),
