@@ -179,6 +179,7 @@ export type GiftCardEnv = {
   networkId: 0 | 1;
   provider: ProviderConfig;
   mnemonic: string[];
+  submitApiUrl?: string;
 };
 
 export type EnvResult =
@@ -209,6 +210,7 @@ export function loadEnv(
   const koiosUrl = (process.env.KOIOS_URL ?? "").trim();
   const blockfrostKey = (process.env.BLOCKFROST_KEY ?? "").trim();
   const blockfrostUrl = (process.env.BLOCKFROST_URL ?? "").trim();
+  const submitApiUrl = (process.env.SUBMIT_API_URL ?? "").trim();
 
   const missing: string[] = [];
   if (!(network in NETWORK_IDS))
@@ -251,11 +253,40 @@ export function loadEnv(
       networkId: NETWORK_IDS[network],
       provider,
       mnemonic: mnemonicRaw.trim().split(/\s+/),
+      submitApiUrl: submitApiUrl || undefined,
     },
   };
 }
 
 /** Construct the chain provider described by the resolved environment. */
+/**
+ * Koios (or any Mesh fetcher) for reads, plus a Cardano Submit API endpoint for
+ * writes. Useful on Demeter where Blockfrost and Koios public submissions are
+ * gated, but a hosted Submit API is available.
+ */
+class SubmitApiProvider extends KoiosRestProvider {
+  private readonly submitUrl: string;
+
+  constructor(baseUrl: string, submitUrl: string) {
+    super(baseUrl);
+    this.submitUrl = submitUrl.replace(/\/$/, "");
+  }
+
+  async submitTx(txHex: string): Promise<string> {
+    const response = await fetch(`${this.submitUrl}/api/submit/tx`, {
+      method: "POST",
+      headers: { "content-type": "application/cbor" },
+      body: Buffer.from(txHex, "hex"),
+      signal: AbortSignal.timeout(30_000),
+    });
+    const body = await response.text();
+    if (!response.ok) {
+      throw new Error(`Submit API HTTP ${response.status}: ${body.slice(0, 200)}`);
+    }
+    return body.replace(/^"|"$/g, "");
+  }
+}
+
 export function createProvider(config: ProviderConfig): ChainProvider {
   if (config.kind === "blockfrost-key") {
     return new BlockfrostProvider(config.key);
@@ -343,7 +374,13 @@ export async function createWalletFromEnv(env: GiftCardEnv): Promise<{
   // MeshWallet reads its UTxOs through the provider's shared cache (kept for
   // 10 s), and a submit clears that cache, so the next build sees the UTxOs
   // the last one spent as gone.
-  const provider = createProvider(env.provider);
+  const baseProvider = createProvider(env.provider);
+  const provider = env.submitApiUrl
+    ? (new SubmitApiProvider(
+        env.provider.kind === "yaci" ? env.provider.url : env.provider.kind === "koios" ? env.provider.url : "https://preprod.koios.rest/api/v1",
+        env.submitApiUrl,
+      ) as ChainProvider)
+    : baseProvider;
   const wallet = new MeshWallet({
     networkId: env.networkId,
     fetcher: provider,
