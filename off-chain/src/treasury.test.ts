@@ -41,6 +41,8 @@ const state = {
   receiptCredential: { kind: "key" as const, hash: RECEIPT },
   receiptLovelace: 2_500_000n,
   denomination: ADA,
+  feeCap: 5_000_000n,
+  recoveryCredential: { kind: "key" as const, hash: RECEIPT },
 };
 
 describe("Tabularius encoding", () => {
@@ -59,6 +61,8 @@ describe("Tabularius encoding", () => {
       reserveBps: 1_000,
       receiptLovelace: 2_500_000n,
       denomination: ADA,
+      feeCap: 5_000_000n,
+      recoveryCredential: { kind: "key", hash: RECEIPT },
       lovelace: 100n,
       assetAmount: 0n,
     });

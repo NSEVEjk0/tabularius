@@ -50,8 +50,15 @@ unpause: _install
 create config: _install
     npx tsx src/cli.ts create {{config}}
 
-# Run one disbursement from a JSON batch file; writes a receipt JSON. Fails
-# while the protocol is paused.
+# Write the canonical manifest (fixed key order, compact JSON) and its SHA-256
+# for a batch file. The receipt stores this digest on-chain; publish the
+# manifest so anyone can recompute it with `shasum -a 256`.
+manifest batch: _install
+    npx tsx src/cli.ts manifest {{batch}}
+
+# Run one disbursement from a JSON batch file; writes a receipt JSON that
+# embeds the canonical manifest and its digest. Fails while paused, and
+# refuses a batch whose manifestHash no longer matches its payout rows.
 disburse batch: _install
     npx tsx src/cli.ts disburse {{batch}}
 

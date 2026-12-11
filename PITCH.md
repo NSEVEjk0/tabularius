@@ -25,14 +25,17 @@ for the finance people who have to assemble evidence later.
 
 A treasury UTxO carries the policy. One release transaction:
 
-1. pays every payee its net amount;
+1. pays exactly the approved batch rows their net amounts;
 2. moves the withheld reserve;
-3. writes a structured audit receipt with the program, purpose, manifest hash,
+3. writes a structured audit receipt with the program, purpose, canonical manifest hash,
    batch reference, gross/reserve/net, entry count and signer count;
 4. returns the treasury with `spent` advanced;
 
-or fails completely. The same validator serves three templates: **grant
-payroll**, **vendor payouts** and **DAO payroll**.
+It also caps network fees, and a council-signed `Close` action returns the
+remaining balance to a fixed recovery credential after expiry or budget
+exhaustion — even while Settings is paused. Any deviation fails completely.
+The same validator serves three templates: **grant payroll**, **vendor
+payouts** and **DAO payroll**.
 
 The protocol is bound to a ContractsLibrary **Settings** instance. Pausing
 Settings stops every treasury release without redeploying a script; council

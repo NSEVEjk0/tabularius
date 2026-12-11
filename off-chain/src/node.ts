@@ -14,6 +14,7 @@ import { KoiosProvider } from "@meshsdk/provider";
 import { GiftCardContract } from "./contract.js";
 import { chainTime, ProtocolSettings, type SettingsDeployment } from "./settings.js";
 import { TreasuryContract } from "./treasury.js";
+export * from "./manifest.js";
 
 // Node-only helpers: reading configuration from the environment, persisting the
 // Settings deployment, and wiring up a provider + wallet. Importing this in a

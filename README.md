@@ -27,15 +27,22 @@ were allowed to sign.
 
 The policy is enforced by the treasury UTxO. One release transaction:
 
-- pays every payee their net amount;
+- pays only the exact rows in the approved batch, each to an allowlisted payee;
 - moves the withheld reserve;
-- writes an audit receipt with the program, purpose, batch reference, manifest
-  hash, gross/reserve/net, payee count and signer count;
-- returns the treasury with `spent` advanced.
+- writes an audit receipt with the program, purpose, batch reference, canonical
+  manifest hash, gross/reserve/net, payee count and signer count;
+- returns the treasury with `spent` advanced;
+- never pays more than the datum's fee cap in network fees.
 
-If any row breaks the policy — over budget, over the per-payee cap, outside the
-allowlist, outside the release window, not enough signatures, wrong reserve or a
-missing receipt — the whole transaction fails.
+If any row breaks the policy — a payee or amount not in the approved batch, over
+budget, over the per-payee cap, outside the allowlist, outside the release
+window, not enough signatures, wrong reserve, a foreign asset, or a missing
+receipt — the whole transaction fails.
+
+When the budget is exhausted or the period ends, a council-signed `Close`
+action can send the remaining balance to the treasury's fixed recovery
+credential. Close is deliberately allowed while Settings is paused, so funds can
+always be recovered.
 
 The same validator covers **grant payroll**, **vendor payouts** and **DAO
 payroll**.
@@ -95,12 +102,24 @@ Local devnet flow:
 ```bash
 just -f devnet/Justfile dev
 just -f off-chain/Justfile settings-init
-just -f off-chain/Justfile create examples/treasury.config.json
-just -f off-chain/Justfile disburse examples/batch.json
+just -f off-chain/Justfile create ../examples/treasury.config.json
+# copy the printed treasury tx into ../examples/batch.json, then approve a digest:
+just -f off-chain/Justfile manifest ../examples/batch.json
+# write the printed sha256 into ../examples/batch.json as "manifestHash"
+just -f off-chain/Justfile disburse ../examples/batch.json
+# after the budget is exhausted or the period ends:
+just -f off-chain/Justfile close ../examples/close.json
 ```
 
+`disburse` recomputes the canonical manifest from the payout rows and refuses
+the batch if its `manifestHash` disagrees. The receipt embeds the canonical
+manifest and the digest stored on-chain, so a third party can verify it with
+`shasum -a 256` and no Tabularius tooling.
+
 `examples/treasury.usdm.config.json` is the same policy denominated in a native
-asset (the example uses a placeholder policy id).
+asset (the example uses a placeholder policy id). `close.json` is a council-only
+recovery transaction; it requires the treasury's recovery address and signature
+threshold.
 
 ## Preprod
 
@@ -114,15 +133,39 @@ Live on Cardano preprod.
 | Settings policy id | `adccfe27e5ff5b874421dfdc3f585a9fdfff8d38bd55936f1003fc2b` |
 | Settings token | `73657474696e6773` |
 | Settings launch tx | `725667059fc5e2746bd9c12bc85ce89534ef546c4f6c4628de03918432c655d1` |
-| Treasury script address | `addr_test1wpk4pt3s9uzh33qwmsvtuccghxu6jp805tmfhenluv2nyvqr9n9cm` |
-| Treasury script hash | `6d50ae302f0578c40edc18be6308b9b9a904efa2f69be67fe3153230` |
-| Treasury create tx | `b869b3f0aea6ce03e0caef10069b0bc6f252dc79e1c5a698debe979e2c7347b7` |
-| Example disbursement tx | `cdef8f1df05251cbf6b8d9a561478ca0e4cc324d47c7747d16c9d2152f33ab3e` |
-| Receipt output | `cdef8f1df05251cbf6b8d9a561478ca0e4cc324d47c7747d16c9d2152f33ab3e#3` |
+| Treasury script address | `addr_test1wru29t6p7yjssg29mdxrr8e30hmqjl4a7t2hv8yg6am988gykvj26` |
+| Treasury script hash | `f8a2af41f125082145db4c319f317df6097ebdf2d5761c88d776539d` |
+| Treasury create tx | `13cb0ffb6103726264fc9374e065d39899ece559e57fe0fe0ecd75ca5ab0bc9f` |
+| Example disbursement tx | `259afdbf22908256f27484d8d5de1c83b0eb5caebaa8b1d42f5a49c0d63f3811` |
+| Receipt output | `259afdbf22908256f27484d8d5de1c83b0eb5caebaa8b1d42f5a49c0d63f3811#3` |
+| Canonical manifest SHA-256 | `c7497c2f1577b75edb88579fc9f7f18c9ada9a9e9347dcb0b11c9e851e1e36f3` |
+| Close / recovery tx | `4ee1d171af855d998dda48bf4a6141ef81c6ba35073b32b9981f2113b0ef7ec1` |
 
 The example treasury is `PREPROD-DEMO / M1` with a 10 ADA budget, two
-payees, a 1 ADA reserve and a 2.5 ADA receipt. The receipt is at
+5 ADA payouts, a 1 ADA reserve and a 2.5 ADA receipt. After the batch the
+treasury's `spent` equals its budget, so the council can recover the remaining
+5.5 ADA. The receipt is at
 `addr_test1qrumfupfe3z6cj4grpvpqtxdzg5ywp0n2sd77yza6g5y97q4k8p0jr0eh7puxa3nuwah7dtf0apww2w8y7drz85j7p0sl4q8tc`.
+
+The batch, receipt and canonical manifest for this run are published in
+[`examples/preprod/`](examples/preprod).
+
+Receipt verification:
+
+```bash
+shasum -a 256 examples/preprod/PREPROD-M1.manifest.json
+# c7497c2f1577b75edb88579fc9f7f18c9ada9a9e9347dcb0b11c9e851e1e36f3
+```
+
+The same 64-hex digest is stored in the receipt datum at output `#3`, next to
+the gross, reserve and net totals. Changing one payout amount changes the
+digest and the validator rejects the transaction.
+
+Recovery demo: `PREPROD-CLOSE` is a separate 10 ADA treasury whose period had
+already ended when it was created. Its
+[close transaction](https://preprod.cardanoscan.io/transaction/4ee1d171af855d998dda48bf4a6141ef81c6ba35073b32b9981f2113b0ef7ec1)
+spent the treasury and sent the whole 8 ADA remainder (10 ADA less the 2 ADA
+fee, inside the 5 ADA fee cap) to the recovery credential.
 
 ![Tabularius home](frontend/screenshots/home-desktop.png)
 

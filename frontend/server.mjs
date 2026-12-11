@@ -178,9 +178,25 @@ async function liveState() {
   return out;
 }
 
+const PUBLIC_EXT = new Set([".html", ".css", ".js", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".ico"]);
+
 async function serveStatic(pathname, response) {
   const clean = pathname === "/app" || pathname === "/app/" ? "/app.html" : pathname;
   const relative = clean === "/" ? "index.html" : clean.replace(/^\/+/, "");
+  const segments = relative.split("/");
+  if (
+    segments.some((part) => part.startsWith(".")) ||
+    relative.startsWith("api/") ||
+    relative === "server.mjs" ||
+    relative === "package.json" ||
+    relative === "package-lock.json" ||
+    relative === "vercel.json" ||
+    relative === "README.md" ||
+    !PUBLIC_EXT.has(extname(relative))
+  ) {
+    response.writeHead(404).end("Not found");
+    return;
+  }
   const full = normalize(join(here, relative));
   if (!full.startsWith(here)) {
     response.writeHead(403).end("Forbidden");

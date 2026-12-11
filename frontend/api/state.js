@@ -57,7 +57,7 @@ function denominationOf(value) {
 }
 function decodeTreasury(plutusData, lovelace, assetAmount) {
   const fields = deserializeDatum(plutusData)?.fields ?? [];
-  if (fields.length < 16) throw new Error("Not a treasury datum");
+  if (fields.length < 18) throw new Error("Not a treasury datum");
   return {
     programId: text(fields[0]),
     purposeId: text(fields[1]),
@@ -75,6 +75,8 @@ function decodeTreasury(plutusData, lovelace, assetAmount) {
     receiptCredential: credentialOf(fields[13]),
     receiptLovelace: integer(fields[14]),
     denomination: denominationOf(fields[15]),
+    feeCap: integer(fields[16]),
+    recoveryCredential: credentialOf(fields[17]),
     lovelace,
     assetAmount,
   };

@@ -1,0 +1,9 @@
+{
+  "treasuryTxHash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "treasuryOutputIndex": 0,
+  "recoveryAddress": "addr_test1...",
+  "signers": ["addr_test1..."],
+  "validFrom": 1799500000000,
+  "validTo": 1799503600000,
+  "fee": "2000000"
+}

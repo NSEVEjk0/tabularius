@@ -98,10 +98,19 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const fmt = (n) => Number(n).toLocaleString("en-US");
 const tpl = () => TEMPLATES[state.template];
 
+function rowReserve(amount, bps) {
+  return Math.round((amount * bps) / 10000);
+}
+
 function totals() {
   const current = tpl();
-  const gross = state.rows.reduce((sum, r) => sum + (r.valid ? r.amount : 0), 0);
-  const reserve = Math.round((gross * current.reserveBps) / 10000);
+  const rows = state.rows.filter((r) => r.valid);
+  const gross = rows.reduce((sum, r) => sum + r.amount, 0);
+  // The contract withholds reserve per entry, not from the batch total.
+  const reserve = rows.reduce(
+    (sum, r) => sum + rowReserve(r.amount, current.reserveBps),
+    0,
+  );
   return {
     gross,
     reserve,
@@ -172,6 +181,12 @@ function validate() {
     } else if (wallets.get(row.wallet.trim().toLowerCase()) > 1) {
       row.valid = false;
       row.reason = "Duplicate";
+    } else if (
+      row.fromCsv &&
+      !/^(addr1|addr_test1)[0-9a-z]{20,}$/.test(row.wallet.trim())
+    ) {
+      row.valid = false;
+      row.reason = "Bad address";
     } else {
       row.valid = true;
       row.reason = "Valid";
@@ -179,15 +194,19 @@ function validate() {
   });
 
   const gross = state.rows.reduce((sum, r) => sum + r.amount, 0);
-  const reserve = Math.round((gross * current.reserveBps) / 10000);
+  const reserve = state.rows.reduce(
+    (sum, r) => sum + rowReserve(r.amount, current.reserveBps),
+    0,
+  );
   const invalid = state.rows.filter((r) => !r.valid).length;
-  const overBudget = gross + reserve > current.remaining;
+  // Budget is a gross cap: reserve is withheld from gross, not added to it.
+  const overBudget = gross > current.remaining;
   const el = $("#validation");
   el.classList.toggle("is-invalid", invalid > 0 || overBudget);
   if (invalid === 0 && !overBudget) {
     setValidationHead(`All ${state.rows.length} rows pass the policy`);
   } else if (overBudget) {
-    setValidationHead("Gross + reserve exceeds the remaining budget");
+    setValidationHead("Gross exceeds the remaining budget");
   } else {
     setValidationHead(
       `${invalid} row${invalid === 1 ? "" : "s"} ${invalid === 1 ? "needs" : "need"} review`,
@@ -344,7 +363,7 @@ async function execute() {
   $("#receiptTemplate").textContent = current.label;
   $("#receiptTx").textContent = state.txHash;
   $("#receiptHash").textContent = state.manifestHash;
-  $("#receiptStatus").textContent = "Verified";
+  $("#receiptStatus").textContent = "Sample";
   $("#sigTabCount").textContent = `${SIGNER_THRESHOLD}/${SIGNER_THRESHOLD}`;
   $("#approvalSummary").textContent = `${state.rows.length} payouts · ${fmt(t.gross)} ADA`;
   $("#approvalDetail").textContent =
@@ -352,7 +371,7 @@ async function execute() {
 
   renderSigners();
   setTab("receipt");
-  toast("Batch executed — receipt verified");
+  toast("Sample batch executed — receipt preview");
 }
 
 function parseCsvLine(line) {
@@ -396,6 +415,7 @@ function parseCsv(text) {
       amount: Math.max(0, Number(amount) || 0),
       valid: true,
       reason: "Valid",
+      fromCsv: true,
     };
   });
 }
@@ -423,7 +443,8 @@ function downloadReceipt() {
     threshold: SIGNER_THRESHOLD,
     manifest_hash: state.manifestHash,
     tx_hash: state.txHash,
-    verified: true,
+    sample: true,
+    verified: false,
   };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -439,14 +460,14 @@ function downloadReceipt() {
 }
 
 function copyLink() {
-  const link = `https://tabularius.example/verify/${state.manifestHash.replace("…", "")}`;
+  const value = state.manifestHash;
   if (navigator.clipboard?.writeText) {
-    navigator.clipboard.writeText(link).then(
-      () => toast("Verification link copied"),
-      () => toast(link),
+    navigator.clipboard.writeText(value).then(
+      () => toast("Manifest hash copied"),
+      () => toast(value),
     );
   } else {
-    toast(link);
+    toast(value);
   }
 }
 
@@ -487,12 +508,16 @@ $("#csvFile").addEventListener("change", async (event) => {
     toast("No rows found in that CSV");
     return;
   }
+  if (rows.length >= 500) {
+    toast("Batch capped at 500 rows");
+  } else {
+    toast(`Loaded ${rows.length} payees`);
+  }
   state.rows = rows;
   state.executed = false;
   state.signed = new Set(["amina"]);
   validate();
   renderSigners();
-  toast(`Loaded ${rows.length} payees`);
 });
 
 // Signers

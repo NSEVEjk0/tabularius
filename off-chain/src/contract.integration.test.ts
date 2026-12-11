@@ -123,9 +123,9 @@ async function poll<T>(
     });
 
     const setPaused = async (paused: boolean) => {
-      const proposal = await settings.proposePaused(paused);
+      const proposal = await settings.proposePaused(paused, undefined, 2_000);
       await waitForTx(provider, await signAndSubmit(proposal.built));
-      await waitUntil(provider, proposal.applyAfter);
+      await waitUntil(provider, proposal.applyAfter + 2_000);
       await waitForTx(provider, await signAndSubmit(await settings.apply()));
       expect(await settings.read()).toEqual({ paused, pending: null });
     };

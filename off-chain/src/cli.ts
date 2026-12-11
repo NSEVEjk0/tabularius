@@ -1,5 +1,11 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
+
+import {
+  canonicalManifest,
+  makeManifest,
+  manifestHash,
+} from "./manifest.js";
 
 import { hasBundledBlueprint } from "./contract.js";
 import {
@@ -219,7 +225,7 @@ async function setPaused(paused: boolean): Promise<void> {
   }
 
   console.log(`Waiting until ${new Date(applyAfter).toISOString()} to apply it…`);
-  await waitUntil(provider, applyAfter);
+  await waitUntil(provider, applyAfter + 1_000);
 
   const apply = await settings.apply();
   await apply.sign();
@@ -254,6 +260,12 @@ async function create(path: string): Promise<void> {
     reserveBps: int(config.reserveBps, "reserveBps"),
     reserveAddress: str(config.reserveAddress, "reserveAddress"),
     receiptAddress: str(config.receiptAddress, "receiptAddress"),
+    recoveryAddress:
+      config.recoveryAddress === undefined
+        ? undefined
+        : str(config.recoveryAddress, "recoveryAddress"),
+    feeCap:
+      config.feeCap === undefined ? undefined : big(config.feeCap, "feeCap"),
     receiptLovelace:
       config.receiptLovelace === undefined
         ? undefined
@@ -275,36 +287,87 @@ async function create(path: string): Promise<void> {
   console.log("  npx tsx src/cli.ts disburse <batch.json>");
 }
 
+function batchEntries(batch: Json) {
+  const entries = Array.isArray(batch.entries) ? batch.entries : [];
+  if (entries.length === 0) throw new Error('Field "entries" must be a non-empty array');
+  return entries.map((raw, index) => {
+    const entry = raw as Json;
+    return {
+      address: str(entry.address, `entries[${index}].address`),
+      amount: big(entry.amount, `entries[${index}].amount`),
+      reference: str(entry.reference, `entries[${index}].reference`),
+    };
+  });
+}
+
+/**
+ * Recompute the canonical manifest hash from the batch itself. A supplied
+ * manifestHash is an *assertion* by the approver: if it disagrees with the
+ * payout rows in the file, the file was edited after approval and we refuse.
+ */
+function manifestFor(batch: Json) {
+  const manifest = makeManifest({
+    batchReference: str(batch.batchReference, "batchReference"),
+    treasuryTxHash: str(batch.treasuryTxHash, "treasuryTxHash"),
+    entries: batchEntries(batch),
+  });
+  const hash = manifestHash(manifest);
+  if (batch.manifestHash !== undefined) {
+    const supplied = String(batch.manifestHash).trim().toLowerCase();
+    if (supplied !== hash) {
+      throw new Error(
+        `manifestHash does not match the batch contents.\n` +
+          `  file:     ${supplied || "(empty)"}\n` +
+          `  computed: ${hash}\n` +
+          `The payout rows changed after approval; regenerate with \`manifest ${"<batch>"}\`.`,
+      );
+    }
+  }
+  return { manifest, hash };
+}
+
+/** Write the canonical manifest + digest so a receipt can be checked offline. */
+async function manifest(path: string): Promise<void> {
+  const batch = readJson(path);
+  const { manifest: canonical, hash } = manifestFor(batch);
+  const out = resolve(dirname(resolve(path)), `${basename(path, ".json")}.manifest.json`);
+  writeFileSync(out, canonicalManifest(canonical));
+  console.log("Canonical disbursement manifest written.");
+  console.log(`  file:   ${out}`);
+  console.log(`  sha256: ${hash}`);
+  console.log("  verify: shasum -a 256 " + out);
+}
+
 async function disburse(path: string): Promise<void> {
   const batch = readJson(path);
-  const { contract, settings, provider, wallet } = await connect();
+  const { contract, settings, provider } = await connect();
   const settingsUtxo = (await settings.fetch()).utxo;
   if ((await settings.read()).paused) {
     throw new Error("The protocol is paused; run `unpause` first");
   }
 
   const treasuryTx = str(batch.treasuryTxHash, "treasuryTxHash");
-  const treasuryUtxo = await contract.getTreasuryUtxo(treasuryTx);
+  const treasuryOutputIndex =
+    batch.treasuryOutputIndex === undefined
+      ? undefined
+      : int(batch.treasuryOutputIndex, "treasuryOutputIndex");
+  const treasuryUtxo = await contract.getTreasuryUtxo(
+    treasuryTx,
+    treasuryOutputIndex,
+  );
   if (!treasuryUtxo) {
     throw new Error(`No treasury UTxO found in transaction ${treasuryTx}`);
   }
 
-  const entries = Array.isArray(batch.entries) ? batch.entries : [];
-  if (entries.length === 0) throw new Error('Field "entries" must be a non-empty array');
+  const entries = batchEntries(batch);
+  const { manifest: canonical, hash } = manifestFor(batch);
 
   const built = await contract.disburse(treasuryUtxo, {
     settingsUtxo,
-    entries: entries.map((raw, index) => {
-      const entry = raw as Json;
-      return {
-        address: str(entry.address, `entries[${index}].address`),
-        amount: big(entry.amount, `entries[${index}].amount`),
-        reference: str(entry.reference, `entries[${index}].reference`),
-      };
-    }),
+    entries,
     reserveAddress: str(batch.reserveAddress, "reserveAddress"),
     receiptAddress: str(batch.receiptAddress, "receiptAddress"),
-    manifestHash: str(batch.manifestHash, "manifestHash"),
+    manifestHash: hash,
     batchReference: str(batch.batchReference, "batchReference"),
     signers: batch.signers === undefined ? [] : strings(batch.signers, "signers"),
     signerCount:
@@ -321,7 +384,6 @@ async function disburse(path: string): Promise<void> {
   });
   await built.sign();
   await built.submit();
-  await waitForTx(provider, built.txHash, await wallet.getChangeAddress());
 
   const receipt = {
     protocol: "Tabularius",
@@ -329,18 +391,50 @@ async function disburse(path: string): Promise<void> {
     program_id: batch.programId ?? null,
     purpose_id: batch.purposeId ?? null,
     batch_reference: batch.batchReference,
-    manifest_hash: batch.manifestHash,
+    manifest_hash: hash,
+    manifest: canonical,
+    receipt_recipe:
+      "sha256 of canonicalManifest(): compact JSON, fixed key order, no newline",
     treasury_tx: treasuryTx,
     disbursement_tx: built.txHash,
-    entries,
+    entries: entries.map((entry) => ({
+      address: entry.address,
+      amount: entry.amount.toString(),
+      reference: entry.reference,
+    })),
     recorded_at: new Date().toISOString(),
   };
   const out = resolve(`tabularius-receipt-${batch.batchReference}.json`);
   writeFileSync(out, `${JSON.stringify(receipt, null, 2)}\n`);
+  await waitForTx(provider, built.txHash);
 
   console.log("Disbursement submitted.");
   console.log(`  tx:      ${built.txHash}`);
   console.log(`  receipt: ${out}`);
+}
+
+async function close(path: string): Promise<void> {
+  const config = readJson(path);
+  const { contract, provider } = await connect();
+  const treasuryTx = str(config.treasuryTxHash, "treasuryTxHash");
+  const index =
+    config.treasuryOutputIndex === undefined
+      ? undefined
+      : int(config.treasuryOutputIndex, "treasuryOutputIndex");
+  const treasuryUtxo = await contract.getTreasuryUtxo(treasuryTx, index);
+  if (!treasuryUtxo) throw new Error(`No treasury UTxO found in ${treasuryTx}`);
+  const built = await contract.close(treasuryUtxo, {
+    recoveryAddress: str(config.recoveryAddress, "recoveryAddress"),
+    signers: config.signers === undefined ? [] : strings(config.signers, "signers"),
+    validFrom: config.validFrom === undefined ? undefined : int(config.validFrom, "validFrom"),
+    validTo: config.validTo === undefined ? undefined : int(config.validTo, "validTo"),
+    fee: config.fee === undefined ? undefined : big(config.fee, "fee"),
+  });
+  await built.sign();
+  await built.submit();
+  await waitForTx(provider, built.txHash);
+  console.log("Treasury closed; remaining funds sent to recovery.");
+  console.log(`  tx: ${built.txHash}`);
 }
 
 async function main(): Promise<void> {
@@ -369,14 +463,22 @@ async function main(): Promise<void> {
       if (args.length < 1) throw new Error("usage: create <config.json>");
       await create(args[0]!);
       break;
+    case "manifest":
+      if (args.length < 1) throw new Error("usage: manifest <batch.json>");
+      await manifest(args[0]!);
+      break;
     case "disburse":
       if (args.length < 1) throw new Error("usage: disburse <batch.json>");
       await disburse(args[0]!);
       break;
+    case "close":
+      if (args.length < 1) throw new Error("usage: close <close.json>");
+      await close(args[0]!);
+      break;
     default:
       throw new Error(
         `Unknown command "${command}". ` +
-          "Use: status | settings-init | pause | unpause | create | disburse",
+          "Use: status | settings-init | pause | unpause | create | manifest | disburse | close",
       );
   }
 }

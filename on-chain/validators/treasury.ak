@@ -51,6 +51,11 @@ pub type Denomination {
   Asset { policy_id: PolicyId, asset_name: AssetName }
 }
 
+pub type TreasuryAction {
+  Disburse(DisbursementRedeemer)
+  Close
+}
+
 pub type TreasuryDatum {
   program_id: ByteArray,
   purpose_id: ByteArray,
@@ -68,6 +73,8 @@ pub type TreasuryDatum {
   receipt_credential: Credential,
   receipt_lovelace: Int,
   denomination: Denomination,
+  fee_cap: Int,
+  recovery_credential: Credential,
 }
 
 pub type ReceiptDatum {
@@ -112,13 +119,6 @@ fn signer_count(council: List<VerificationKeyHash>, signers: List<VerificationKe
 
 fn output_credential(output: Output) -> Credential {
   output.address.payment_credential
-}
-
-fn is_payee(credential: Credential, allowlist: List<VerificationKeyHash>) -> Bool {
-  when credential is {
-    VerificationKey(hash) -> list.any(allowlist, fn(allowed) { allowed == hash })
-    Script(_) -> False
-  }
 }
 
 fn amount_of(value: Assets, denomination: Denomination) -> Int {
@@ -231,12 +231,28 @@ fn receipt_matches(
     })
 }
 
-fn output_allowed(output: Output, datum: TreasuryDatum, own_address: Address) -> Bool {
+fn only_denomination(value: Assets, denomination: Denomination) -> Bool {
+  let non_ada = assets.without_lovelace(value)
+  when denomination is {
+    Ada -> list.is_empty(assets.flatten(non_ada))
+    Asset { policy_id, asset_name } ->
+      list.all(assets.flatten(non_ada), fn(entry) {
+        entry.1st == policy_id && entry.2nd == asset_name
+      })
+  }
+}
+
+fn output_allowed(
+  output: Output,
+  datum: TreasuryDatum,
+  own_address: Address,
+  entries: List<Entry>,
+) -> Bool {
   let credential = output_credential(output)
   output.address == own_address
     || credential == datum.reserve_credential
     || credential == datum.receipt_credential
-    || is_payee(credential, datum.payees)
+    || list.any(entries, fn(entry) { VerificationKey(entry.payee) == credential })
 }
 
 fn sum_lovelace_outputs(tx: Transaction) -> Int {
@@ -283,6 +299,8 @@ pub fn validate(
   let reserve = reserve_total(disbursement.entries, datum.reserve_bps)
   let net = gross - reserve
   let own_address = own_input_address(tx, own_ref)
+  expect Some(own_input) = find_input(tx.inputs, own_ref)
+  let input_value = own_input.output.value
 
   // The policy: the protocol is not paused, enough council signatures,
   // inside the disbursement window, within budget, under the per-payee cap,
@@ -296,6 +314,12 @@ pub fn validate(
     && datum.reserve_bps <= 10000
     && datum.reserve_credential != datum.receipt_credential
     && datum.receipt_lovelace > 0
+    && datum.fee_cap >= 0
+    && tx.fee <= datum.fee_cap
+    && only_denomination(input_value, datum.denomination)
+    && list.all(tx.outputs, fn(output) {
+      only_denomination(output.value, datum.denomination)
+    })
     && list.length(disbursement.entries) > 0
     && distinct_payees(disbursement.entries)
     && list.all(disbursement.entries, fn(entry) {
@@ -310,7 +334,9 @@ pub fn validate(
     && paid_to_asset_credential(tx, datum.reserve_credential, datum.denomination) == reserve
     && paid_to_lovelace_credential(tx, datum.receipt_credential) == datum.receipt_lovelace
     && receipt_has_no_asset(tx, datum.receipt_credential, datum.denomination)
-    && list.all(tx.outputs, fn(output) { output_allowed(output, datum, own_address) })
+    && list.all(tx.outputs, fn(output) {
+      output_allowed(output, datum, own_address, disbursement.entries)
+    })
     && treasury_change_matches(
       tx,
       own_address,
@@ -341,13 +367,42 @@ pub fn validate(
 
 }
 
+/// Council-only recovery. Allowed after the release period or once the budget
+/// is exhausted. It deliberately works while Settings is paused: a pause must
+/// not be able to lock funds forever. The whole remaining value goes to the
+/// recovery credential set when the treasury opened.
+pub fn validate_close(
+  datum: TreasuryDatum,
+  own_ref: OutputReference,
+  tx: Transaction,
+) -> Bool {
+  expect [output] = tx.outputs
+  expect Some(own_input) = find_input(tx.inputs, own_ref)
+  let input_value = own_input.output.value
+  and {
+    checks.members_signed(datum.council, datum.threshold, tx.extra_signatories),
+    output_credential(output) == datum.recovery_credential,
+    tx.fee <= datum.fee_cap,
+    interval.is_entirely_after(tx.validity_range, datum.period_end - 1)
+      || datum.spent >= datum.budget,
+    assets.lovelace_of(output.value) == assets.lovelace_of(input_value) - tx.fee,
+    amount_conserved(tx, datum.denomination),
+    sum_lovelace_inputs(tx) == sum_lovelace_outputs(tx) + tx.fee,
+  }
+}
+
 validator treasury(settings_policy: PolicyId, settings_token_name: AssetName) {
   spend(datum_opt: Option<Data>, redeemer: Data, own_ref: OutputReference, tx: Transaction) {
     expect Some(raw_datum) = datum_opt
     expect datum: TreasuryDatum = raw_datum
-    expect disbursement: DisbursementRedeemer = redeemer
-    let settings = protocol_settings.read(tx, settings_policy, settings_token_name)
-    validate(datum, disbursement, settings, own_ref, tx)
+    expect action: TreasuryAction = redeemer
+    when action is {
+      Disburse(disbursement) -> {
+        let settings = protocol_settings.read(tx, settings_policy, settings_token_name)
+        validate(datum, disbursement, settings, own_ref, tx)
+      }
+      Close -> validate_close(datum, own_ref, tx)
+    }
   }
 
   else(_) {
@@ -367,6 +422,7 @@ const script_hash = #"11111111111111111111111111111111111111111111111111111111"
 const vk_a = #"21212121212121212121212121212121212121212121212121212121"
 const vk_b = #"22222222222222222222222222222222222222222222222222222222"
 const vk_c = #"23232323232323232323232323232323232323232323232323232323"
+const vk_d = #"24242424242424242424242424242424242424242424242424242424"
 const vk_reserve = #"31313131313131313131313131313131313131313131313131313131"
 const vk_receipt = #"41414141414141414141414141414141414141414141414141414141"
 const council_a = #"51515151515151515151515151515151515151515151515151515151"
@@ -396,12 +452,14 @@ fn datum() -> TreasuryDatum {
     period_start: 1_000,
     period_end: 2_000,
     per_payee_cap: 30_000_000,
-    payees: [vk_a, vk_b],
+    payees: [vk_a, vk_b, vk_d],
     reserve_bps: 1_000,
     reserve_credential: VerificationKey(vk_reserve),
     receipt_credential: VerificationKey(vk_receipt),
     receipt_lovelace: 2_000_000,
     denomination: Ada,
+    fee_cap: 5_000_000,
+    recovery_credential: VerificationKey(vk_c),
   }
 }
 
@@ -614,7 +672,7 @@ test validator_accepts_when_live() {
     test_settings_policy,
     test_settings_token_name,
     Some(as_data(datum())),
-    as_data(disbursement()),
+    as_data(Disburse(disbursement())),
     own_ref(),
     valid_tx(),
   )
@@ -629,7 +687,7 @@ test validator_rejects_when_paused() fail {
     test_settings_policy,
     test_settings_token_name,
     Some(as_data(datum())),
-    as_data(disbursement()),
+    as_data(Disburse(disbursement())),
     own_ref(),
     tx,
   )
@@ -641,7 +699,7 @@ test validator_rejects_without_settings() fail {
     test_settings_policy,
     test_settings_token_name,
     Some(as_data(datum())),
-    as_data(disbursement()),
+    as_data(Disburse(disbursement())),
     own_ref(),
     tx,
   )
@@ -872,6 +930,31 @@ test rejects_wrong_change_datum() fail {
   validate(datum(), disbursement(), settings(False), own_ref(), tx)
 }
 
+test rejects_foreign_asset_in_payout() fail {
+  let foreign = assets.from_lovelace(18_000_000)
+    |> assets.add(#"99999999999999999999999999999999999999999999999999999999", "X", 1)
+  let tx = Transaction {
+    ..valid_tx(),
+    outputs: [
+      Output {
+        address: address.from_verification_key(vk_a),
+        value: foreign,
+        datum: NoDatum,
+        reference_script: None,
+      },
+      out(address.from_verification_key(vk_b), 9_000_000, NoDatum),
+      out(address.from_verification_key(vk_reserve), 3_000_000, NoDatum),
+      out(address.from_verification_key(vk_receipt), 2_000_000, InlineDatum(as_data(receipt_datum()))),
+      out(
+        script_address(),
+        67_900_000,
+        InlineDatum(as_data(TreasuryDatum { ..datum(), spent: 30_000_000 })),
+      ),
+    ],
+  }
+  validate(datum(), disbursement(), settings(False), own_ref(), tx)
+}
+
 test rejects_extra_output() fail {
   let change = TreasuryDatum { ..datum(), spent: 30_000_000 }
   let tx = Transaction {
@@ -881,9 +964,96 @@ test rejects_extra_output() fail {
       out(address.from_verification_key(vk_b), 9_000_000, NoDatum),
       out(address.from_verification_key(vk_reserve), 3_000_000, NoDatum),
       out(address.from_verification_key(vk_receipt), 2_000_000, InlineDatum(as_data(receipt_datum()))),
-      out(address.from_verification_key(vk_c), 1_000_000, NoDatum),
+      out(address.from_verification_key(vk_d), 1_000_000, NoDatum),
       out(script_address(), 66_900_000, InlineDatum(as_data(change))),
     ],
   }
+  validate(datum(), disbursement(), settings(False), own_ref(), tx)
+}
+
+fn close_tx(spent: Int, range_start: Int, range_end: Int) -> Transaction {
+  Transaction {
+    ..placeholder,
+    inputs: [
+      Input {
+        output_reference: own_ref(),
+        output: out(
+          script_address(),
+          100_000_000,
+          InlineDatum(as_data(TreasuryDatum { ..datum(), spent })),
+        ),
+      },
+    ],
+    outputs: [
+      out(address.from_verification_key(vk_c), 99_900_000, NoDatum),
+    ],
+    fee: 100_000,
+    validity_range: interval.between(range_start, range_end),
+    extra_signatories: [council_a, council_b],
+  }
+}
+
+test valid_close_after_budget_exhausted() {
+  validate_close(
+    TreasuryDatum { ..datum(), spent: 100_000_000 },
+    own_ref(),
+    close_tx(100_000_000, 1_100, 1_900),
+  )
+}
+
+test valid_close_after_expiry() {
+  validate_close(datum(), own_ref(), close_tx(0, 2_100, 2_200))
+}
+
+test close_while_paused() {
+  let tx = Transaction {
+    ..close_tx(100_000_000, 1_100, 1_900),
+    reference_inputs: [mock_settings_input(True)],
+  }
+  treasury.spend(
+    test_settings_policy,
+    test_settings_token_name,
+    Some(as_data(TreasuryDatum { ..datum(), spent: 100_000_000 })),
+    as_data(Close),
+    own_ref(),
+    tx,
+  )
+}
+
+test rejects_close_before_expiry() fail {
+  validate_close(datum(), own_ref(), close_tx(0, 1_100, 1_900))
+}
+
+test rejects_close_below_threshold() fail {
+  let tx = Transaction { ..close_tx(100_000_000, 1_100, 1_900), extra_signatories: [council_a] }
+  validate_close(TreasuryDatum { ..datum(), spent: 100_000_000 }, own_ref(), tx)
+}
+
+test rejects_close_wrong_recovery() fail {
+  let tx = Transaction {
+    ..close_tx(100_000_000, 1_100, 1_900),
+    outputs: [out(address.from_verification_key(vk_d), 99_900_000, NoDatum)],
+  }
+  validate_close(TreasuryDatum { ..datum(), spent: 100_000_000 }, own_ref(), tx)
+}
+
+test rejects_close_fee_over_cap() fail {
+  let tx = Transaction { ..close_tx(100_000_000, 1_100, 1_900), fee: 6_000_000 }
+  validate_close(TreasuryDatum { ..datum(), spent: 100_000_000 }, own_ref(), tx)
+}
+
+test rejects_close_extra_output() fail {
+  let tx = Transaction {
+    ..close_tx(100_000_000, 1_100, 1_900),
+    outputs: [
+      out(address.from_verification_key(vk_c), 99_800_000, NoDatum),
+      out(address.from_verification_key(vk_d), 100_000, NoDatum),
+    ],
+  }
+  validate_close(TreasuryDatum { ..datum(), spent: 100_000_000 }, own_ref(), tx)
+}
+
+test rejects_fee_over_cap() fail {
+  let tx = Transaction { ..valid_tx(), fee: 6_000_000 }
   validate(datum(), disbursement(), settings(False), own_ref(), tx)
 }

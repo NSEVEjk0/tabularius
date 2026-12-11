@@ -33,12 +33,23 @@ and put that key behind a multisig or DAO.
 
 - A treasury has one denomination: ADA or one native asset. Native-asset
   treasuries also keep an ADA buffer for fees and minimum-UTxO outputs; the
-  validator checks both accounting surfaces.
+  validator checks both accounting surfaces. A payout carrying any asset outside
+  the treasury denomination is rejected.
 - Price displays from GeckoTerminal/CoinGecko are not policy inputs.
-- The council can release to any allowlisted payee within the caps. The policy
-  does not prove real-world delivery; pair it with an acceptance step.
-- `manifest_hash` anchors the off-chain manifest but does not prove its
-  contents. Verifiers must recompute it from the published batch.
+- The council can release only to the exact rows in the batch approved by the
+  threshold — a payee or amount not in that batch fails the transaction. The
+  policy does not prove real-world delivery; pair it with an acceptance step.
+- Network fees are capped by `fee_cap` in the treasury datum. An over-cap fee
+  fails the transaction instead of silently draining the treasury.
+- `Close` sends the entire remaining balance to the fixed
+  `recovery_credential`, requires the council threshold, and works after the
+  period ends or once the budget is exhausted. It also works while Settings is
+  paused, so a pause can never trap funds.
+- `manifest_hash` is computed by the off-chain tool from the canonical
+  manifest and rejected if it disagrees with the payout rows. The receipt embeds
+  the same manifest, so a verifier can recompute the digest with `shasum -a 256`
+  without trusting Tabularius software. The hash still does not prove the
+  payees were really paid in the physical world.
 - The operator needs no key, but cannot release without the council threshold.
 
 ## Reporting

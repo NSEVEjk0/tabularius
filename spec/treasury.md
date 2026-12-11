@@ -19,7 +19,9 @@ the account; the script and its ABI are identical for all three.
 - **Council** — a set of verification keys and a threshold. A release needs at
   least `threshold` council signatures.
 - **Payees** — an allowlist of verification key hashes. Only these keys can
-  receive a release, and each has a per-batch gross cap.
+  receive a release, and each has a per-batch gross cap. The exact entries in
+  the approved batch are the only outputs a release may create; the allowlist
+  alone is not sufficient.
 - **Reserve holder** — a credential that receives the withheld reserve.
 - **Receipt holder** — a credential that receives the audit receipt UTxO.
 - **Settings instance** — a contracts-library Settings UTxO, read as a
@@ -40,9 +42,18 @@ the account; the script and its ABI are identical for all three.
 ## Validator
 
 `treasury.treasury.spend` is parameterised by the Settings policy id and token
-name. Its datum is inline; its redeemer is a `DisbursementRedeemer`. Every
-release carries the Settings UTxO as a reference input, and the validator reads
-`pause_protocol` from it.
+name. Its datum is inline; its redeemer is a `TreasuryAction`:
+
+```aiken
+TreasuryAction {
+  Disburse(DisbursementRedeemer)
+  Close
+}
+```
+
+Every release carries the Settings UTxO as a reference input, and the validator
+reads `pause_protocol` from it. `Close` does not require Settings (see
+*Close / recovery*).
 
 ### `TreasuryDatum`
 
@@ -66,6 +77,8 @@ Fields are listed in declaration order. This order is the off-chain ABI.
 | 13 | `receipt_credential` | credential | where the audit receipt goes |
 | 14 | `receipt_lovelace` | int | exact lovelace in the receipt output |
 | 15 | `denomination` | ADA \| Asset{policy_id, asset_name} | the asset this treasury pays in |
+| 16 | `fee_cap` | int | maximum network fee a release or close may pay, lovelace |
+| 17 | `recovery_credential` | credential | fixed destination of a `Close` |
 
 ### `DisbursementRedeemer`
 
@@ -120,8 +133,23 @@ Spends exactly one treasury UTxO and produces:
 
 The transaction must be signed by at least `threshold` council keys, have its
 whole validity range inside `[period_start, period_end]` (both POSIX
-milliseconds, the unit Plutus sees), and conserve lovelace:
-`sum(inputs) = sum(outputs) + fee`.
+milliseconds, the unit Plutus sees), keep `fee <= fee_cap`, and conserve
+lovelace: `sum(inputs) = sum(outputs) + fee`.
+
+Outputs are restricted to the exact approved batch. A payee not named in the
+redeemer's entries cannot receive an output, even if it is on the datum's
+allowlist.
+
+### Close / recovery
+
+`TreasuryAction::Close` spends the treasury and produces exactly one output, to
+the datum's `recovery_credential`, carrying every asset in the treasury (minus
+the network fee). It requires the council threshold and `fee <= fee_cap`.
+
+Close is allowed when the release period has ended **or** when
+`spent >= budget`. It deliberately does not read the Settings pause flag: a
+protocol-wide pause may stop new releases, but it must never be able to trap
+funds. A council can always recover them.
 
 ## Invariants
 
@@ -146,8 +174,15 @@ The validator rejects a release unless all of these hold:
   in the denomination.
 - **Exact receipt value.** The receipt credential receives exactly
   `receipt_lovelace`.
-- **Allowed outputs.** Every output goes to the treasury, a payee, the reserve
-  credential or the receipt credential.
+- **Approved batch only.** A payee output is allowed only for an entry in the
+  redeemer (exact payee, exact net amount), and only once. The datum allowlist
+  is a second gate, not a blanket payout permission.
+- **Allowed outputs.** Every output goes to the treasury, an entry in the
+  approved batch, the reserve credential or the receipt credential.
+- **Denomination only.** A payee, reserve or treasury output may not carry an
+  asset outside the treasury denomination (beyond the ADA minimum for
+  native-asset payouts).
+- **Fee cap.** `fee <= fee_cap`.
 - **Exact change datum.** The treasury change datum equals the input datum with
   `spent` advanced by gross.
 - **One treasury output.** Exactly one output returns to the treasury address.
@@ -164,11 +199,18 @@ The validator rejects a release unless all of these hold:
 
 ## Trust and limits
 
-- The council can release funds to any allowlisted payee, up to the caps. The
-  script enforces the policy; it does not judge whether a milestone was
-  delivered. Pair it with a real-world acceptance step if that matters.
-- `manifest_hash` anchors an off-chain manifest but does not prove its content.
-  A verifier should recompute it from the published CSV/JSON.
+- The council can release only the exact batch it approved, to allowlisted
+  payees, up to the caps. The script enforces the policy; it does not judge
+  whether a milestone was delivered. Pair it with a real-world acceptance step
+  if that matters.
+- `manifest_hash` is the SHA-256 of a canonical manifest (fixed key order,
+  compact JSON, decimal-string amounts). The CLI recomputes it from the payout
+  rows and refuses a batch whose stated hash differs. The receipt embeds the
+  manifest, so a verifier can recompute the digest with `shasum -a 256`; the
+  hash binds the approved rows but does not prove delivery.
+- `Close` can recover the whole remaining balance to the fixed recovery
+  credential after expiry or budget exhaustion, including while Settings is
+  paused.
 - One treasury has one denomination. A team that pays both ADA and USDM runs
   two treasuries; the policy does not mix assets in one batch.
 - Prices shown in the UI come from GeckoTerminal/CoinGecko and are display-only;

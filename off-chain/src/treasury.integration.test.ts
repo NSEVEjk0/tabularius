@@ -221,5 +221,95 @@ async function confirmed(
     );
     expect(next.spent).toBe(15_000_000n);
     expect(next.lovelace).toBe(60_000_000n - 13_500_000n - 1_500_000n - 2_500_000n - 2_000_000n);
-  }, 240_000);
+
+    // A second disbursement from the change UTxO must work on its own, without
+    // re-reading the create tx or guessing which output is the treasury.
+    const second = await contract.disburse(treasuryChange!, {
+      settingsUtxo,
+      entries: [
+        { address: payeeOneAddress, amount: 5_000_000n, reference: "INV-3" },
+        { address: payeeTwoAddress, amount: 5_000_000n, reference: "INV-4" },
+      ],
+      reserveAddress,
+      receiptAddress,
+      manifestHash: "b".repeat(64),
+      batchReference: "2027-01",
+      signers: [mainAddress],
+      signerCount: 1,
+      fee: 2_000_000n,
+    });
+    await second.sign();
+    await second.submit();
+    await confirmed(provider, second.txHash);
+
+    const oneAfter = await provider.fetchAddressUTxOs(payeeOneAddress);
+    const twoAfter = await provider.fetchAddressUTxOs(payeeTwoAddress);
+    expect(oneAfter.reduce((sum, u) => sum + lovelaceOf(u), 0n)).toBe(13_500_000n);
+    expect(twoAfter.reduce((sum, u) => sum + lovelaceOf(u), 0n)).toBe(9_000_000n);
+
+    const secondOutputs = await provider.fetchUTxOs(second.txHash);
+    const secondChange = secondOutputs.find(
+      (u) => u.output.address === contract.address,
+    );
+    expect(secondChange, "the second disburse should return the treasury").toBeDefined();
+    const afterSecond = decodeTreasuryDatum(
+      secondChange!.output.plutusData!,
+      lovelaceOf(secondChange!),
+    );
+    expect(afterSecond.spent).toBe(25_000_000n);
+
+    // Close/recovery on a treasury whose release period has already ended.
+    // The council recovers every remaining lovelace in one output.
+    const expiredEnd = nowMs - 60_000;
+    const closeCreate = await contract.createTreasury({
+      programId: "GR-2026-013",
+      purposeId: "M2",
+      template: "grant-payroll",
+      council: [mainAddress],
+      threshold: 1,
+      budget: 10_000_000n,
+      periodStart: nowMs - 300_000,
+      periodEnd: expiredEnd,
+      perPayeeCap: 10_000_000n,
+      payees: [payeeOneAddress],
+      reserveBps: 1_000,
+      reserveAddress,
+      receiptAddress,
+      receiptLovelace: 2_500_000n,
+      funding: 20_000_000n,
+      recoveryAddress: reserveAddress,
+    });
+    await closeCreate.sign();
+    await closeCreate.submit();
+    await confirmed(provider, closeCreate.txHash);
+    const closeUtxo = await contract.getTreasuryUtxo(closeCreate.txHash);
+    expect(closeUtxo, "the close fixture should lock a treasury").toBeDefined();
+
+    const reserveBefore = (await provider.fetchAddressUTxOs(reserveAddress)).reduce(
+      (sum, u) => sum + lovelaceOf(u),
+      0n,
+    );
+    const closing = await contract.close(closeUtxo!, {
+      recoveryAddress: reserveAddress,
+      signers: [mainAddress],
+      fee: 2_000_000n,
+      validFrom: nowMs,
+      validTo: nowMs + 120_000,
+    });
+    await closing.sign();
+    await closing.submit();
+    await confirmed(provider, closing.txHash);
+
+    const reserveAfter = (await provider.fetchAddressUTxOs(reserveAddress)).reduce(
+      (sum, u) => sum + lovelaceOf(u),
+      0n,
+    );
+    expect(reserveAfter).toBe(reserveBefore + 18_000_000n);
+    // The close tx spends the treasury and creates exactly one output, whose
+    // value is the full remaining balance minus the fee. Yaci's tx endpoint
+    // keeps returning spent outputs, so assert the shape of the close instead.
+    const closeOutputs = await provider.fetchUTxOs(closing.txHash);
+    expect(closeOutputs).toHaveLength(1);
+    expect(closeOutputs[0]!.output.address).toBe(reserveAddress);
+  }, 300_000);
 });

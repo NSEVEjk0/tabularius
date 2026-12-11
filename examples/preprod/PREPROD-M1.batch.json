@@ -1,0 +1,29 @@
+{
+  "programId": "PREPROD-DEMO",
+  "purposeId": "M1",
+  "treasuryTxHash": "13cb0ffb6103726264fc9374e065d39899ece559e57fe0fe0ecd75ca5ab0bc9f",
+  "reserveAddress": "addr_test1qqfkcwwcfpevzwq0rmenzty9hssjvxgag50wzzrvmhsafhl7cg8e4jmdqdwf0ndzygtpf3zu7l8seqqal4xzllwezwvsmsup9m",
+  "receiptAddress": "addr_test1qrumfupfe3z6cj4grpvpqtxdzg5ywp0n2sd77yza6g5y97q4k8p0jr0eh7puxa3nuwah7dtf0apww2w8y7drz85j7p0sl4q8tc",
+  "batchReference": "PREPROD-M1",
+  "signers": [
+    "addr_test1qptkmzrn3y83r7e9myz00q5j76g2w2d964dmvp5x67a6cxlc5q8a3prt2s5ss93skwjg8zal3tyckgkvczldguzartesj4x27s"
+  ],
+  "signerCount": 1,
+  "fee": "2000000",
+  "minChange": "2500000",
+  "validFrom": "1797019267000",
+  "validTo": "1797023467000",
+  "entries": [
+    {
+      "address": "addr_test1qptkmzrn3y83r7e9myz00q5j76g2w2d964dmvp5x67a6cxlc5q8a3prt2s5ss93skwjg8zal3tyckgkvczldguzartesj4x27s",
+      "amount": "5000000",
+      "reference": "PREPROD-1"
+    },
+    {
+      "address": "addr_test1qq44vn6uka5s6y0hj6sm2lmed2g347fhc6lzdynptad7vd3vhftt7dw3dnx2z975jultrtknsnzc2rty7qhchaz79y6syc4ad9",
+      "amount": "5000000",
+      "reference": "PREPROD-2"
+    }
+  ],
+  "manifestHash": "c7497c2f1577b75edb88579fc9f7f18c9ada9a9e9347dcb0b11c9e851e1e36f3"
+}

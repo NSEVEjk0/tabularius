@@ -1,0 +1,41 @@
+{
+  "protocol": "Tabularius",
+  "receipt_type": "onchain_disbursement",
+  "program_id": "PREPROD-DEMO",
+  "purpose_id": "M1",
+  "batch_reference": "PREPROD-M1",
+  "manifest_hash": "c7497c2f1577b75edb88579fc9f7f18c9ada9a9e9347dcb0b11c9e851e1e36f3",
+  "manifest": {
+    "schema": "tabularius.batch/v1",
+    "batchReference": "PREPROD-M1",
+    "treasuryTxHash": "13cb0ffb6103726264fc9374e065d39899ece559e57fe0fe0ecd75ca5ab0bc9f",
+    "entries": [
+      {
+        "address": "addr_test1qptkmzrn3y83r7e9myz00q5j76g2w2d964dmvp5x67a6cxlc5q8a3prt2s5ss93skwjg8zal3tyckgkvczldguzartesj4x27s",
+        "amount": "5000000",
+        "reference": "PREPROD-1"
+      },
+      {
+        "address": "addr_test1qq44vn6uka5s6y0hj6sm2lmed2g347fhc6lzdynptad7vd3vhftt7dw3dnx2z975jultrtknsnzc2rty7qhchaz79y6syc4ad9",
+        "amount": "5000000",
+        "reference": "PREPROD-2"
+      }
+    ]
+  },
+  "receipt_recipe": "sha256 of canonicalManifest(): compact JSON, fixed key order, no newline",
+  "treasury_tx": "13cb0ffb6103726264fc9374e065d39899ece559e57fe0fe0ecd75ca5ab0bc9f",
+  "disbursement_tx": "259afdbf22908256f27484d8d5de1c83b0eb5caebaa8b1d42f5a49c0d63f3811",
+  "entries": [
+    {
+      "address": "addr_test1qptkmzrn3y83r7e9myz00q5j76g2w2d964dmvp5x67a6cxlc5q8a3prt2s5ss93skwjg8zal3tyckgkvczldguzartesj4x27s",
+      "amount": "5000000",
+      "reference": "PREPROD-1"
+    },
+    {
+      "address": "addr_test1qq44vn6uka5s6y0hj6sm2lmed2g347fhc6lzdynptad7vd3vhftt7dw3dnx2z975jultrtknsnzc2rty7qhchaz79y6syc4ad9",
+      "amount": "5000000",
+      "reference": "PREPROD-2"
+    }
+  ],
+  "recorded_at": "2026-12-11T20:14:43.384Z"
+}

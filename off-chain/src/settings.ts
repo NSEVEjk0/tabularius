@@ -269,13 +269,17 @@ export class ProtocolSettings {
   async proposePaused(
     paused: boolean,
     now?: number,
+    ttlMs: number = PROPOSE_TTL_MS,
   ): Promise<{ built: BuiltTx; applyAfter: number }> {
     const validFrom = now ?? (await chainTime(this.input.provider));
     const { utxo, datum } = await this.fetch();
+    // The library derives `nextApply` from the proposal's validity *end*,
+    // so a shorter TTL is what makes a devnet pause/unpause quick. Production
+    // uses the full window; tests pass a few seconds.
     const timing = {
       validFrom,
       applyDelay: this.deployment.applyDelay,
-      ttlMs: PROPOSE_TTL_MS,
+      ttlMs,
     };
     const parts = proposeParts({
       ...timing,

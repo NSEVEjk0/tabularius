@@ -99,6 +99,10 @@ export type TreasuryConfig = {
   reserveAddress: string;
   /** Address that receives the audit receipt UTxO. */
   receiptAddress: string;
+  /** Council-only recovery destination. Defaults to the reserve address. */
+  recoveryAddress?: string;
+  /** Maximum transaction fee the policy accepts, in lovelace. Default 5 ADA. */
+  feeCap?: bigint;
   /** Lovelace locked in the receipt output. Default 2.5 ADA. */
   receiptLovelace?: bigint;
   /**
@@ -128,6 +132,8 @@ export type TreasuryState = {
   receiptCredential: TreasuryCredential;
   receiptLovelace: bigint;
   denomination: Denomination;
+  feeCap: bigint;
+  recoveryCredential: TreasuryCredential;
   lovelace: bigint;
   assetAmount: bigint;
 };
@@ -327,6 +333,8 @@ export function encodeTreasuryDatum(config: {
   receiptCredential: TreasuryCredential;
   receiptLovelace: bigint;
   denomination: Denomination;
+  feeCap: bigint;
+  recoveryCredential: TreasuryCredential;
 }) {
   return mConStr(0, [
     config.programId,
@@ -345,7 +353,21 @@ export function encodeTreasuryDatum(config: {
     mCredential(config.receiptCredential.hash, config.receiptCredential.kind === "script"),
     config.receiptLovelace,
     denominationData(config.denomination),
+    config.feeCap,
+    mCredential(config.recoveryCredential.hash, config.recoveryCredential.kind === "script"),
   ]);
+}
+
+/** Encode a Disburse action containing the batch. */
+export function encodeDisburseAction(
+  disbursement: ReturnType<typeof encodeDisbursementRedeemer>,
+) {
+  return mConStr(0, [disbursement]);
+}
+
+/** Encode the Close action. */
+export function encodeCloseAction() {
+  return mConStr(1, []);
 }
 
 /** Encode the disbursement redeemer exactly as the Aiken type declares it. */
@@ -408,7 +430,7 @@ export function decodeTreasuryDatum(
     fields?: unknown[];
   };
   const fields = decoded.fields ?? [];
-  if (fields.length < 16) {
+  if (fields.length < 18) {
     throw new Error(`Not a Tabularius treasury datum (${fields.length} fields)`);
   }
   return {
@@ -428,6 +450,8 @@ export function decodeTreasuryDatum(
     receiptCredential: credentialOf(fields[13]),
     receiptLovelace: integer(fields[14]),
     denomination: denominationOf(fields[15]),
+    feeCap: integer(fields[16]),
+    recoveryCredential: credentialOf(fields[17]),
     lovelace,
     assetAmount,
   };
@@ -550,8 +574,13 @@ export class TreasuryContract {
       }
     }
     const receiptLovelace = config.receiptLovelace ?? DEFAULT_RECEIPT_LOVELACE;
+    const feeCap = config.feeCap ?? 5_000_000n;
+    if (feeCap < 0n) throw new Error("feeCap must not be negative");
     const reserveCredential = addressCredential(config.reserveAddress);
     const receiptCredential = addressCredential(config.receiptAddress);
+    const recoveryCredential = addressCredential(
+      config.recoveryAddress ?? config.reserveAddress,
+    );
     if (
       reserveCredential.kind === receiptCredential.kind &&
       reserveCredential.hash === receiptCredential.hash
@@ -611,6 +640,8 @@ export class TreasuryContract {
       denomination,
       reserveCredential,
       receiptCredential,
+      recoveryCredential,
+      feeCap,
     };
   }
 
@@ -638,6 +669,8 @@ export class TreasuryContract {
       receiptCredential: normalised.receiptCredential,
       receiptLovelace: normalised.receiptLovelace,
       denomination: normalised.denomination,
+      feeCap: normalised.feeCap,
+      recoveryCredential: normalised.recoveryCredential,
     });
 
     return this.builder.build(
@@ -751,6 +784,9 @@ export class TreasuryContract {
 
     const receiptLovelace = options.receiptLovelace ?? state.receiptLovelace;
     const fee = options.fee ?? DEFAULT_FEE;
+    if (fee > state.feeCap) {
+      throw new Error(`Fee ${fee} exceeds the treasury fee cap ${state.feeCap}`);
+    }
     const minChange = options.minChange ?? DEFAULT_MIN_CHANGE;
     const minOutputAda = options.minOutputLovelace ?? DEFAULT_ASSET_MIN_OUTPUT;
     const treasuryLovelace = lovelaceOf(treasuryUtxo);
@@ -787,12 +823,14 @@ export class TreasuryContract {
     const validFrom = options.validFrom ?? state.periodStart;
     const validTo = options.validTo ?? state.periodEnd;
 
-    const redeemer = encodeDisbursementRedeemer({
-      entries,
-      manifestHash: options.manifestHash,
-      purposeId: state.purposeId,
-      batchReference: options.batchReference,
-    });
+    const redeemer = encodeDisburseAction(
+      encodeDisbursementRedeemer({
+        entries,
+        manifestHash: options.manifestHash,
+        purposeId: state.purposeId,
+        batchReference: options.batchReference,
+      }),
+    );
     const receipt = encodeReceiptDatum({
       programId: state.programId,
       purposeId: state.purposeId,
@@ -891,10 +929,100 @@ export class TreasuryContract {
     return this.builder.build(actions, { payer: this.wallet, fee });
   };
 
-  /** Find the treasury UTxO produced by a create transaction. */
-  getTreasuryUtxo = async (txHash: string): Promise<UTxO | undefined> => {
+  /**
+   * Find a treasury UTxO by its exact transaction, never by "first datum".
+   * A transaction can also contain a receipt output, which is not a treasury.
+   */
+  getTreasuryUtxo = async (
+    txHash: string,
+    outputIndex?: number,
+  ): Promise<UTxO | undefined> => {
     const utxos = await this.provider.fetchUTxOs(txHash);
-    return utxos.find((u) => u.output.plutusData !== undefined);
+    const candidates = utxos.filter(
+      (u) =>
+        u.output.address === this.address &&
+        u.output.plutusData !== undefined,
+    );
+    if (outputIndex !== undefined) {
+      return candidates.find((u) => u.input.outputIndex === outputIndex);
+    }
+    if (candidates.length > 1) {
+      throw new Error(
+        `Transaction ${txHash} has ${candidates.length} treasury outputs; pass treasuryOutputIndex`,
+      );
+    }
+    return candidates[0];
+  };
+
+  /**
+   * Council-only recovery: send the entire remaining treasury value to the
+   * recovery credential. Allowed after the release period or once the budget
+   * is exhausted; deliberately works while Settings is paused.
+   */
+  close = async (
+    treasuryUtxo: UTxO,
+    options: {
+      recoveryAddress: string;
+      signers?: string[];
+      validFrom?: number;
+      validTo?: number;
+      fee?: bigint;
+    },
+  ): Promise<BuiltTx> => {
+    if (!treasuryUtxo.output.plutusData) {
+      throw new Error("The treasury UTxO has no inline datum");
+    }
+    const state = decodeTreasuryDatum(
+      treasuryUtxo.output.plutusData,
+      lovelaceOf(treasuryUtxo),
+    );
+    const recoveryCredential = addressCredential(options.recoveryAddress);
+    if (
+      recoveryCredential.kind !== state.recoveryCredential.kind ||
+      recoveryCredential.hash !== state.recoveryCredential.hash
+    ) {
+      throw new Error("recoveryAddress does not match the treasury datum");
+    }
+    const fee = options.fee ?? DEFAULT_FEE;
+    if (fee > state.feeCap) {
+      throw new Error(`Fee ${fee} exceeds the treasury fee cap ${state.feeCap}`);
+    }
+    const value: Record<string, bigint> = {};
+    for (const asset of treasuryUtxo.output.amount) {
+      value[asset.unit] = BigInt(asset.quantity);
+    }
+    value.lovelace = (value.lovelace ?? 0n) - fee;
+    let validFrom = options.validFrom;
+    let validTo = options.validTo;
+    if (validFrom === undefined || validTo === undefined) {
+      try {
+        const block = await this.provider.get("blocks/latest");
+        const chainMs = Number(block?.time) * 1000;
+        validFrom ??= Number.isFinite(chainMs) ? chainMs : Date.now();
+      } catch {
+        validFrom ??= Date.now();
+      }
+      validTo ??= validFrom + 3_600_000;
+    }
+    if (validFrom >= validTo) throw new Error("validFrom must be before validTo");
+    const actions: TxPart[] = [
+      spend.plutus({
+        utxo: treasuryUtxo,
+        script: { code: this.spendCompiledCode, version: "V3" },
+        redeemer: { data: encodeCloseAction() },
+        label: "treasury-close",
+      }),
+      output({
+        address: options.recoveryAddress,
+        value,
+        label: "recovery",
+      }),
+      validity({ from: validFrom, until: validTo }),
+    ];
+    for (const signer of options.signers ?? []) {
+      actions.push(guard.pubKey({ keyHash: paymentKeyHash(signer) }));
+    }
+    return this.builder.build(actions, { payer: this.wallet, fee });
   };
 
   /** Read every treasury UTxO at the script address. */

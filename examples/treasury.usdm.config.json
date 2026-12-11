@@ -6,17 +6,25 @@
     "policyId": "00000000000000000000000000000000000000000000000000000000",
     "assetName": "5553444d"
   },
-  "council": ["addr_test1..."],
+  "council": [
+    "addr_test1...",
+    "addr_test1..."
+  ],
   "threshold": 2,
   "budget": "5000000000",
   "periodStart": 1796900000000,
   "periodEnd": 1799500000000,
   "perPayeeCap": "500000000",
-  "payees": ["addr_test1...", "addr_test1..."],
+  "payees": [
+    "addr_test1...",
+    "addr_test1..."
+  ],
   "reserveBps": 500,
   "reserveAddress": "addr_test1...",
   "receiptAddress": "addr_test1...",
   "receiptLovelace": "2500000",
   "funding": "30000000",
-  "assetFunding": "5000000000"
+  "assetFunding": "5000000000",
+  "recoveryAddress": "addr_test1...",
+  "feeCap": "5000000"
 }
