@@ -126,5 +126,5 @@ payees, a 1 ADA reserve and a 2.5 ADA receipt. The receipt is at
 
 **Team:** crushers
 
-- Chijioke Chukwuka — chijiokechukwuka387@gmail.com
+- CRYPTFRANI — chijiokechukwuka387@gmail.com
 - GitHub: [@NSEVEjk0](https://github.com/NSEVEjk0)
