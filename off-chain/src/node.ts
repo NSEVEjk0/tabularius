@@ -6,6 +6,7 @@ import {
   customNetwork,
   MeshWallet,
   type NetworkInput,
+  type UTxO,
   YaciProvider,
 } from "@meshsdk/core";
 import { KoiosProvider } from "@meshsdk/provider";
@@ -21,6 +22,135 @@ import { TreasuryContract } from "./treasury.js";
 // bundled blueprint, and build their own BrowserWallet.
 
 const NETWORK_IDS = { preview: 0, preprod: 0, mainnet: 1 } as const;
+
+type KoiosUtxo = {
+  tx_hash: string;
+  tx_index: number;
+  address: string;
+  value: string;
+  datum_hash?: string | null;
+  inline_datum?: string | null;
+  asset_list?: { policy_id: string; asset_name: string; quantity: string }[] | null;
+};
+
+function toUtxo(u: KoiosUtxo): UTxO {
+  const amount = [{ unit: "lovelace", quantity: u.value }];
+  for (const asset of u.asset_list ?? []) {
+    amount.push({
+      unit: asset.policy_id + asset.asset_name,
+      quantity: asset.quantity,
+    });
+  }
+  return {
+    input: { txHash: u.tx_hash, outputIndex: u.tx_index },
+    output: {
+      address: u.address,
+      amount,
+      dataHash: u.datum_hash ?? undefined,
+      plutusData: u.inline_datum ?? undefined,
+    },
+  };
+}
+
+/**
+ * Koios' current REST API needs POST for address and tx lookups, while Mesh's
+ * KoiosProvider still uses the older GET routes and silently returns [].
+ * This thin subclass fixes the two reads the wallet and treasury need.
+ */
+class KoiosRestProvider extends KoiosProvider {
+  private readonly baseUrl: string;
+
+  constructor(baseUrl: string) {
+    super(baseUrl);
+    this.baseUrl = baseUrl.replace(/\/$/, "");
+  }
+
+  private async postJson(path: string, body: unknown): Promise<any> {
+    const response = await fetch(`${this.baseUrl}/${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!response.ok) throw new Error(`Koios ${path}: HTTP ${response.status}`);
+    return response.json();
+  }
+
+  async fetchAddressUTxOs(address: string, asset?: string): Promise<UTxO[]> {
+    const rows = (await this.postJson("address_utxos", {
+      _addresses: [address],
+    })) as KoiosUtxo[];
+    const utxos = rows.map(toUtxo);
+    return asset ? utxos.filter((u) => u.output.amount.some((a) => a.unit === asset)) : utxos;
+  }
+
+  async fetchProtocolParameters(epoch = Number.NaN) {
+    let target = epoch;
+    if (Number.isNaN(target)) {
+      const response = await fetch(`${this.baseUrl}/tip`, {
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!response.ok) throw new Error(`Koios tip: HTTP ${response.status}`);
+      const tip = (await response.json()) as { epoch_no: number }[];
+      target = tip[0]!.epoch_no;
+    }
+    const data = (await this.postJson("epoch_params", {
+      _epoch_no: target,
+    })) as Record<string, any>[];
+    const p = data[0]!;
+    return {
+      coinsPerUtxoSize: p.coins_per_utxo_size,
+      collateralPercent: p.collateral_percent,
+      decentralisation: p.decentralisation,
+      epoch: p.epoch_no,
+      keyDeposit: p.key_deposit,
+      maxBlockExMem: p.max_block_ex_mem.toString(),
+      maxBlockExSteps: p.max_block_ex_steps.toString(),
+      maxBlockHeaderSize: p.max_bh_size,
+      maxBlockSize: p.max_block_size,
+      maxCollateralInputs: p.max_collateral_inputs,
+      maxTxExMem: p.max_tx_ex_mem.toString(),
+      maxTxExSteps: p.max_tx_ex_steps.toString(),
+      maxTxSize: p.max_tx_size,
+      maxValSize: p.max_val_size,
+      minFeeA: p.min_fee_a,
+      minFeeB: p.min_fee_b,
+      minFeeRefScriptCostPerByte: p.min_fee_ref_script_cost_per_byte,
+      minPoolCost: p.min_pool_cost,
+      poolDeposit: p.pool_deposit,
+      priceMem: p.price_mem,
+      priceStep: p.price_step,
+    };
+  }
+
+  async fetchCostModels(epoch?: number): Promise<number[][]> {
+    const data = (await this.postJson("epoch_params", {
+      _epoch_no: epoch ?? null,
+    })) as Record<string, any>[];
+    const models = data[0]?.cost_models ?? {};
+    return ["PlutusV1", "PlutusV2", "PlutusV3"]
+      .filter((version) => Array.isArray(models[version]) && models[version].length > 0)
+      .map((version) => models[version] as number[]);
+  }
+
+  async fetchUTxOs(hash: string, index?: number): Promise<UTxO[]> {
+    const rows = (await this.postJson("tx_info", { _tx_hashes: [hash] })) as {
+      outputs?: {
+        tx_hash: string;
+        tx_index: number;
+        address: string;
+        value: string;
+        datum_hash?: string | null;
+        inline_datum?: string | null;
+        asset_list?: { policy_id: string; asset_name: string; quantity: string }[] | null;
+      }[];
+    }[];
+    const outputs = rows?.[0]?.outputs ?? [];
+    const utxos = outputs.map(toUtxo);
+    return index === undefined ? utxos : utxos.filter((u) => u.input.outputIndex === index);
+  }
+}
 export type Network = keyof typeof NETWORK_IDS;
 
 // Demeter's Blockfrost-compatible API, authenticated by the key in the hostname.
@@ -131,7 +261,7 @@ export function createProvider(config: ProviderConfig): ChainProvider {
     return new BlockfrostProvider(config.key);
   }
   if (config.kind === "koios") {
-    return new KoiosProvider(config.url);
+    return new KoiosRestProvider(config.url);
   }
   if (config.kind === "yaci") {
     // Two-arg form wires up the faucet/topup admin API when available.
