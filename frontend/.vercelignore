@@ -1,0 +1,5 @@
+.env
+screenshots
+preprod-live.png
+server.mjs
+*.log

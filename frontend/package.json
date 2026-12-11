@@ -2,9 +2,12 @@
   "name": "tabularius-frontend",
   "version": "1.0.0",
   "private": true,
-  "description": "Tabularius product UI and preprod read-only view",
+  "description": "Tabularius product site and live preprod view",
   "type": "module",
   "scripts": {
     "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@meshsdk/core": "2.0.1"
   }
 }

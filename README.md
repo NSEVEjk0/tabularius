@@ -2,6 +2,8 @@
 
 **Treasury, on the record.**
 
+**Live site:** https://tabularius-six.vercel.app
+
 Tabularius is a policy-enforced treasury on Cardano. A team sets its budget,
 payee allowlist, per-payee cap, reserve and council threshold once. Every payout
 run is then one transaction that either follows those rules exactly or fails —
@@ -106,6 +108,7 @@ Live on Cardano preprod.
 | Item | Value |
 | --- | --- |
 | Network | preprod |
+| Frontend | https://tabularius-six.vercel.app |
 | Settings address | `addr_test1wzkuel38uhl4hp6yy80ac06ct20allud8z74tym0zqplc2cz6lc5d` |
 | Settings policy id | `adccfe27e5ff5b874421dfdc3f585a9fdfff8d38bd55936f1003fc2b` |
 | Settings token | `73657474696e6773` |
