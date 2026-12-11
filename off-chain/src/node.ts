@@ -180,6 +180,7 @@ export type GiftCardEnv = {
   provider: ProviderConfig;
   mnemonic: string[];
   submitApiUrl?: string;
+  submitApiKey?: string;
 };
 
 export type EnvResult =
@@ -211,6 +212,7 @@ export function loadEnv(
   const blockfrostKey = (process.env.BLOCKFROST_KEY ?? "").trim();
   const blockfrostUrl = (process.env.BLOCKFROST_URL ?? "").trim();
   const submitApiUrl = (process.env.SUBMIT_API_URL ?? "").trim();
+  const submitApiKey = (process.env.SUBMIT_API_KEY ?? "").trim();
 
   const missing: string[] = [];
   if (!(network in NETWORK_IDS))
@@ -254,6 +256,7 @@ export function loadEnv(
       provider,
       mnemonic: mnemonicRaw.trim().split(/\s+/),
       submitApiUrl: submitApiUrl || undefined,
+      submitApiKey: submitApiKey || undefined,
     },
   };
 }
@@ -266,10 +269,12 @@ export function loadEnv(
  */
 class SubmitApiProvider extends KoiosRestProvider {
   private readonly submitUrl: string;
+  private readonly submitKey?: string;
 
-  constructor(baseUrl: string, submitUrl: string) {
+  constructor(baseUrl: string, submitUrl: string, submitKey?: string) {
     super(baseUrl);
     this.submitUrl = submitUrl.replace(/\/$/, "").replace(/\/api$/, "");
+    this.submitKey = submitKey?.trim() || undefined;
   }
 
   async submitTx(txHex: string): Promise<string> {
@@ -278,7 +283,10 @@ class SubmitApiProvider extends KoiosRestProvider {
       : `${this.submitUrl}/api/submit/tx`;
     const response = await fetch(endpoint, {
       method: "POST",
-      headers: { "content-type": "application/cbor" },
+      headers: {
+        "content-type": "application/cbor",
+        ...(this.submitKey ? { "dmtr-api-key": this.submitKey } : {}),
+      },
       body: Buffer.from(txHex, "hex"),
       signal: AbortSignal.timeout(30_000),
     });
@@ -382,6 +390,7 @@ export async function createWalletFromEnv(env: GiftCardEnv): Promise<{
     ? (new SubmitApiProvider(
         env.provider.kind === "yaci" ? env.provider.url : env.provider.kind === "koios" ? env.provider.url : "https://preprod.koios.rest/api/v1",
         env.submitApiUrl,
+        env.submitApiKey,
       ) as ChainProvider)
     : baseProvider;
   const wallet = new MeshWallet({
