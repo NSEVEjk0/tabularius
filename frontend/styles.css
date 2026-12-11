@@ -938,3 +938,48 @@ section { scroll-margin-top: 84px; }
   .security-grid { grid-template-columns: 1fr; }
   .faq-list { grid-template-columns: 1fr; }
 }
+
+/* receipt seal */
+.hero-receipt { position: relative; }
+.hero-receipt .receipt-amount { padding-right: 92px; }
+.receipt-seal {
+  position: absolute;
+  top: 108px;
+  right: 22px;
+  width: 78px;
+  height: 78px;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--lime-deep) 55%, transparent);
+  border-radius: 50%;
+  color: var(--green);
+  transform: rotate(-7deg);
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.6), transparent 45%),
+    color-mix(in srgb, var(--lime) 10%, transparent);
+}
+.receipt-seal .seal-ring {
+  position: absolute;
+  inset: 5px;
+  border: 1px dashed color-mix(in srgb, var(--lime-deep) 45%, transparent);
+  border-radius: 50%;
+}
+.receipt-seal .seal-mark {
+  margin-top: 7px;
+  font-family: var(--serif);
+  font-size: 27px;
+  line-height: 1;
+}
+.receipt-seal .seal-text {
+  margin-top: -9px;
+  font-size: 6px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--muted);
+}
+@media (max-width: 480px) {
+  .hero-receipt .receipt-amount { padding-right: 0; }
+  .receipt-seal { display: none; }
+}
