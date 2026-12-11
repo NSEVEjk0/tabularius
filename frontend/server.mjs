@@ -29,6 +29,7 @@ const BLOCKFROST_KEY = (process.env.BLOCKFROST_KEY ?? "").trim();
 const BLOCKFROST_URL = (
   process.env.BLOCKFROST_URL ?? "https://cardano-preprod.blockfrost.io/api/v0"
 ).replace(/\/$/, "");
+const BLOCKFROST_CONFIGURED = Boolean(BLOCKFROST_KEY || process.env.BLOCKFROST_URL);
 const TREASURY_ADDRESS = (process.env.TREASURY_ADDRESS ?? "").trim();
 const SETTINGS_ADDRESS = (process.env.SETTINGS_ADDRESS ?? "").trim();
 const RECEIPT_ADDRESSES = (process.env.RECEIPT_ADDRESSES ?? "")
@@ -48,7 +49,7 @@ const MIME = {
 
 async function blockfrost(path) {
   const response = await fetch(`${BLOCKFROST_URL}${path}`, {
-    headers: { project_id: BLOCKFROST_KEY },
+    headers: BLOCKFROST_KEY ? { project_id: BLOCKFROST_KEY } : {},
     signal: AbortSignal.timeout(20_000),
   });
   if (!response.ok) {
@@ -109,8 +110,11 @@ function safeDecodeReceipt(utxo) {
 }
 
 async function liveState() {
-  if (!BLOCKFROST_KEY) {
-    return { configured: false, reason: "Set BLOCKFROST_KEY in frontend/.env" };
+  if (!BLOCKFROST_CONFIGURED) {
+    return {
+      configured: false,
+      reason: "Set BLOCKFROST_KEY or BLOCKFROST_URL in frontend/.env",
+    };
   }
   if (!TREASURY_ADDRESS && !SETTINGS_ADDRESS) {
     return {
