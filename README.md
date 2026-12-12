@@ -121,6 +121,16 @@ asset (the example uses a placeholder policy id). `close.json` is a council-only
 recovery transaction; it requires the treasury's recovery address and signature
 threshold.
 
+## Configuration
+
+Provider and address settings for the frontend live in
+[`frontend/.env.example`](frontend/.env.example); copy it to `frontend/.env` and
+set a preprod Blockfrost project id (or a Blockfrost-compatible base URL such as
+a Demeter project endpoint). The root [`.env.example`](.env.example) documents
+the optional shared connection variables; blank values fall back to public
+providers. `.env` files, mnemonics and provider keys are local-only and never
+committed.
+
 ## Preprod
 
 Live on Cardano preprod.
